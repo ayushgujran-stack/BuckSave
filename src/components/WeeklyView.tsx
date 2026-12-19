@@ -238,7 +238,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
 
             <button
               type="submit"
-              className="btn-press h-10 px-5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center gap-2 cursor-pointer"
+              className="btn-press w-full sm:w-auto h-11 sm:h-10 px-5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Check className="w-4 h-4" strokeWidth={1.5} />
               Lock week {currentWeek}

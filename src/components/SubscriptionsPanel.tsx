@@ -130,19 +130,15 @@ export function SubscriptionsPanel({
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-ink-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-ink-muted tabular-nums">
           <span>
             Active <strong className="font-semibold text-ink">{formatINR(activeMonthly)}/mo</strong>
           </span>
-          <span>·</span>
           <span>
             Yearly <strong className="font-semibold text-ink">{formatINR(activeYearly)}</strong>
           </span>
           {auditCount > 0 && (
-            <>
-              <span>·</span>
-              <span className="text-accent font-semibold">{auditCount} to review</span>
-            </>
+            <span className="text-accent font-semibold">{auditCount} to review</span>
           )}
         </div>
       </div>
@@ -152,8 +148,8 @@ export function SubscriptionsPanel({
         onSubmit={handleSubmit}
         className="rounded-2xl bg-card border border-hairline p-4 sm:p-5 space-y-3"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          <div className="sm:col-span-4 min-w-0">
+        <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 sm:gap-3">
+          <div className="col-span-2 sm:col-span-4 min-w-0">
             <label htmlFor="sub-name" className="block text-[11px] font-mono text-ink-muted mb-1">
               Name
             </label>
@@ -163,11 +159,11 @@ export function SubscriptionsPanel({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Netflix, WiFi, Hostel PG"
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />
           </div>
 
-          <div className="sm:col-span-2 min-w-0">
+          <div className="col-span-1 sm:col-span-2 min-w-0">
             <label htmlFor="sub-amount" className="block text-[11px] font-mono text-ink-muted mb-1">
               Amount (₹)
             </label>
@@ -179,11 +175,11 @@ export function SubscriptionsPanel({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="199"
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />
           </div>
 
-          <div className="sm:col-span-2 min-w-0">
+          <div className="col-span-1 sm:col-span-2 min-w-0">
             <label htmlFor="sub-kind" className="block text-[11px] font-mono text-ink-muted mb-1">
               Type
             </label>
@@ -191,7 +187,7 @@ export function SubscriptionsPanel({
               id="sub-kind"
               value={kind}
               onChange={(e) => setKind(e.target.value as BillKind)}
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink focus:outline-none focus:border-ink cursor-pointer"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink focus:outline-none focus:border-ink cursor-pointer"
             >
               {KIND_OPTIONS.map((k) => (
                 <option key={k.id} value={k.id}>
@@ -201,7 +197,7 @@ export function SubscriptionsPanel({
             </select>
           </div>
 
-          <div className="sm:col-span-2 min-w-0">
+          <div className="col-span-2 sm:col-span-2 min-w-0">
             <label htmlFor="sub-cycle" className="block text-[11px] font-mono text-ink-muted mb-1">
               Cycle
             </label>
@@ -209,7 +205,7 @@ export function SubscriptionsPanel({
               id="sub-cycle"
               value={cycle}
               onChange={(e) => setCycle(e.target.value as BillingCycle)}
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink focus:outline-none focus:border-ink cursor-pointer"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink focus:outline-none focus:border-ink cursor-pointer"
             >
               <option value="monthly">Monthly</option>
               <option value="yearly">Yearly</option>
@@ -217,11 +213,11 @@ export function SubscriptionsPanel({
             </select>
           </div>
 
-          <div className="sm:col-span-2 flex items-end">
+          <div className="col-span-2 sm:col-span-2 flex items-end">
             <button
               type="submit"
               disabled={!name.trim() || !amount || Number(amount) <= 0}
-              className="btn-press w-full h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              className="btn-press w-full h-11 sm:h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4" strokeWidth={1.5} />
               Add bill
@@ -270,11 +266,11 @@ export function SubscriptionsPanel({
 
       {/* Filter Pills + List */}
       <div className="rounded-2xl bg-card border border-hairline p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5">
           <button
             type="button"
             onClick={() => setKindFilter('all')}
-            className={`btn-press h-8 px-3 rounded-lg text-xs font-medium border cursor-pointer ${
+            className={`btn-press h-9 sm:h-8 px-3 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap shrink-0 ${
               kindFilter === 'all'
                 ? 'bg-ink text-canvas border-ink'
                 : 'bg-raised text-ink-secondary border-hairline hover:text-ink'
@@ -290,7 +286,7 @@ export function SubscriptionsPanel({
                 key={k.id}
                 type="button"
                 onClick={() => setKindFilter(k.id)}
-                className={`btn-press h-8 px-3 rounded-lg text-xs font-medium border flex items-center gap-1.5 cursor-pointer ${
+                className={`btn-press h-9 sm:h-8 px-3 rounded-lg text-xs font-medium border flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-ink text-canvas border-ink'
                     : 'bg-raised text-ink-secondary border-hairline hover:text-ink'

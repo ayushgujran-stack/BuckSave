@@ -137,8 +137,8 @@ export function LeaksView({
               <div className="space-y-3 min-w-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <h2 className="text-base font-semibold text-ink truncate">{leak.title}</h2>
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <h2 className="text-base font-semibold text-ink leading-snug">{leak.title}</h2>
                       <span className="px-2 py-0.5 rounded-md bg-raised border border-hairline font-mono text-[11px] text-ink-secondary shrink-0">
                         {leak.habitRef}
                       </span>
@@ -168,14 +168,14 @@ export function LeaksView({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
                 <span className="text-xs font-mono text-ink-muted tabular-nums">
                   {formatINR(leak.weeklyAvg)}/wk average
                 </span>
                 <button
                   type="button"
                   onClick={() => handleLogSkip(leak)}
-                  className="btn-press h-9 px-3.5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="btn-press w-full sm:w-auto h-10 sm:h-9 px-3.5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
                   Skipped it (+{formatINR(leak.unitAmount)})

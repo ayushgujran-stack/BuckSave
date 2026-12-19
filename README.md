@@ -2,79 +2,59 @@
 
 **Spend less. Manifest more.**
 
-BuckSave is a responsive, monochrome student budget and savings coach built around Indian UPI micro-spending realities (`₹`). It turns scattered daily spends into visible progress toward concrete goals using natural-language expense logging, recurring leak detection, weekly check-ins, and interactive isometric line figures.
+BuckSave is a responsive student budget and savings coach built around Indian UPI micro-spending realities (`₹`). It turns scattered daily spends into visible progress toward concrete goals using natural-language and voice logging, recurring leak & subscription tracking, a weekly check-in habit loop, and **BuckSave Wrapped** shareable recaps.
 
 ---
 
 ## Core Capabilities
 
-- **Personalized Onboarding & Goal Manifestation**
-  - Captures the user's name on first visit and personalizes headers, nudges, and coach conversations throughout the workspace.
-  - Offers **6 preset goals** (**New Phone**, **Trip**, **Study Abroad**, **Laptop**, **Concert Pass**, **Safety Stash**) alongside a **natural-language goal input** (`estimateGoalCost`) that parses conversational phrases, model numbers, and decimal `k` / `L` / `lakh` amounts.
-  - Pairs goal selection with a **Weekly Spending Reality Check** slider (`₹200`–`₹4,000/wk`) and editable target to compute estimated target cost, weeks/months to goal, and daily pace before entering the app.
-- **Interactive Hairline Isometric Figures**
-  - Built on a typed SVG isometric engine (`src/lib/hairlineKernel.ts`, `src/lib/hairlineFigures.ts`, `src/components/HairlineFigure.tsx`):
-    - **`savings-pillars`**: A 3×4 stepped plinth of 12 rounded pillars reflecting milestone progress, using stepped-height per-pillar `unproj` hit-testing and spring physics.
-    - **`ledger-riffle`**: A 6-card isometric tray mapping each expense category (`Food & Chai`, `Delivery`, `Commute`, `Subscriptions`, `Study`, `Fun`) with staggered lift tweens.
-  - Respects `prefers-reduced-motion` and pauses offscreen rendering via `IntersectionObserver`.
-- **Monochrome Dark Graphite Interface**
-  - Designed on a strict black, charcoal, and white surface ramp (`#09090b` canvas, `#131316` card, `#1c1c21` raised surface, `#fafafa` primary ink) with a single functional accent (`#4cc38a`) for savings progress and highlights.
-  - Uses `DM Sans` and `JetBrains Mono` (`tabular-nums`), Lucide `1.5` stroke line icons, and `cubic-bezier(0.22, 1, 0.36, 1)` motion without decorative gradients, glows, or emojis.
-- **Small Recurring Expense Categorization & Silent Leak Detector**
-  - Auto-categorizes expenses across `Food & Chai`, `Delivery`, `Commute`, `Subscriptions`, `Study`, and `Fun`, with inline recategorization, recurring toggles, and a Recharts category breakdown.
-  - **Silent Leak Detector** (`detectLeaks`) identifies repeated micro-spends and active subscriptions, calculates weekly average, annualized `₹/yr` cost, and `% of goal`, and provides a one-tap **Log skip** action that converts skipped repeats directly into logged savings.
-- **Savings Progress, Weekly Reminder Banner & Check-Ins**
-  - Quick-save actions (`+₹100`, `+₹250`, `+₹500`) and custom saves immediately update `savedTotal`, the `scaleX` progress bar, and the Hairline vault.
-  - Tracks spending and savings over a **rolling 7-day window** alongside local-timezone **ISO-8601 week** keys (`YYYY-Www`) for weekly check-ins, habit focus selection (`1–9`), and persistent in-app reminder banner snoozing (`Later` / `Check in`).
+- **Streamlined Onboarding & Two-Beat Weeks Reveal**
+  - Captures the user's name on first visit and personalizes every screen and Coach reply in a natural Gen Z tone.
+  - Offers **6 preset goals** (**New Phone**, **Trip**, **Study Abroad**, **Laptop**, **Concert Pass**, **Safety Stash**) with large clean icons (no cost clutter on selection cards) plus a custom goal input.
+  - **Weekly Spend Leak** slider + adjustable estimated target leads into a smooth **two-beat animated reveal** showing estimated weeks to goal (`0 → N weeks`, then `"till your {goal} hits"`).
+- **Monochrome Dark Graphite Workspace (Mobile + Laptop)**
+  - Black, charcoal, and white surface ramp (`#09090b`, `#131316`, `#1c1c21`, `#fafafa`) with a single functional accent (`#4cc38a`), `DM Sans` + `JetBrains Mono` (`tabular-nums`), and safe-area-aware responsive navigation across phones and laptops.
+  - Includes an interactive Hairline isometric **`savings-pillars`** vault on **Home** reflecting real goal progress.
+- **AI Coach with Live Voice Orb & Trade-Off Math**
+  - Routes chat through a server-side Gemini proxy (`POST /api/coach` using `GEMINI_API_KEY` via `gemini-flash-lite-latest` → `gemini-3-flash-preview` → `gemini-flash-latest`), with **zero API key inputs in the UI** and instant local fallback.
+  - **Live Voice Mode (`VoiceOverlay.tsx`):** Full-screen monochrome orb that grows and shrinks in real time with Web Audio RMS amplitude, streaming live speech-to-text (`Web Speech API`, `en-IN`) directly above the orb.
+  - **Smart Word-Boundary Categorizer & Trade-Off Calculator:** Protects digit commas (`17,000`), avoids logging hypotheticals/questions as fake spends, and computes exact lump-sum vs. recurring comparisons offline or via Gemini.
+- **Unified Leak Radar & Subs & Bills Tracker**
+  - `detectAllLeaks(profile)` merges repeated/recurring/subscription transactions **and** active bills from **Subs & Bills** (`Sub`, `Internet`, `Living` with `Monthly`, `Yearly`, or `Custom` cycles and `Keep` / `Maybe drop` / `Dropped` audit status).
+  - Live leak counters stay synced across **Home**, **Leaks**, **Weekly**, **Coach**, and **BuckSave Wrapped**, with one-tap **`Skipped it`** savings logging and live `Skipped Nx` badges.
+- **Consecutive-Day Streak & Plain-English Playbook**
+  - `computeConsecutiveStreak()` derives streaks strictly from unique calendar days with saves or leak skips (`0d` at start, never double-counts same-day saves, resets on missed days).
+  - Plain-English **Playbook** adapts 9 practical money habits with zero jargon.
+- **BuckSave Wrapped (Vibrant Multi-Color Story Recap)**
+  - Launches from the weekly notification banner on **Home** (or replay inside **Weekly**) — zero extra nav tab.
+  - 5 animated slides with bold multi-color gradients and a real-time 60fps HTML5 `<canvas>` particle system, culminating in a downloadable/shareable **1080×1920 PNG** Instagram Story card.
 - **Local Multi-Profile Persistence**
-  - Stores profiles, transactions, chat history, reminders, and weekly check-ins in `localStorage` (`bucksave_profiles_v1`, `bucksave_active_id_v1`) with schema normalization on hydration, instant profile switching, and a one-click **Arjun** demo mode—zero login walls.
-- **Server-Side AI Coach with Local Fallback**
-  - Routes chat requests to `POST /api/coach` (Vercel Serverless Function) using a developer-configured `GEMINI_API_KEY` (`gemini-2.0-flash` → `gemini-1.5-flash` with a 5.5s timeout).
-  - Never asks users for an API key in the UI. When no key is configured, offline, or running in local Vite dev/preview, `/api/coach` returns a clean HTTP `200` `{ fallback: true }` response and seamlessly delegates to the deterministic local NLP coach (`src/lib/coachEngine.ts`).
-
----
-
-## Behavioral Economics Foundation
-
-BuckSave translates behavioral finance research and practical personal-finance habits into concrete product loops:
-
-- **9 Money-Saving Habits (`research/core_habits_reference.md`)**: Adapts Labour Law Advisor's *9 Simple Habits to Save Money in 2025* (Borrow Wisely, Keep Track of Spending, Cut Out Bad Spending, Organize Financial Records, Spend Smartly on Big Purchases, Invest Wisely, Buy in Bulk, Invest in Your Health, Never Stop Learning) into rotating **Habit Pulse** nudges, weekly check-in focus tags, and coach tips.
-- **Student UPI Micro-Spending Research (`research/economics_research.md`)**: Addresses reduced *pain of paying*, *present bias* (reframing ₹140 repeats into annualized `₹/yr` leak totals), *status quo inertia* on subscriptions, and the *ostrich effect* through calm, non-judgmental weekly digests and one-tap *If-Then* skip-to-save sweeps.
+  - Saves profiles, transactions, chat history, subscriptions, reminders, and weekly check-ins in `localStorage` with schema normalization, instant profile switching, and a one-click **Arjun** demo mode.
 
 ---
 
 ## Tech Stack
 
-- **Build & Runtime:** Vite 8, React 19, TypeScript (`verbatimModuleSyntax` + strict checks)
-- **Styling & Motion:** Tailwind CSS v4 (`@tailwindcss/vite`), custom monochrome tokens, Hairline SVG isometric kernel
+- **Build & Runtime:** Vite 8, React 19, TypeScript (strict + `verbatimModuleSyntax`), route/tab code splitting (`React.lazy` + `Suspense`)
+- **Styling & Motion:** Tailwind CSS v4 (`@tailwindcss/vite`), custom monochrome tokens, Hairline SVG isometric kernel, HTML5 `<canvas>` particle & share-card renderer
 - **Data Visualization & Icons:** Recharts, Lucide React
-- **Serverless Coach Proxy:** Vercel Serverless Function (`api/coach.ts`) + local Vite dev/preview fallback middleware (`vite.config.ts`)
+- **Voice:** Web Speech API (`SpeechRecognition`) + Web Audio API (`AnalyserNode`)
+- **Serverless Coach Proxy:** Vercel Serverless Function (`api/coach.ts`) + Vite dev/preview proxy (`vite.config.ts` via `loadEnv`)
 
 ---
 
 ## Local Development
 
 ```bash
-# Install dependencies
 npm install
-
-# Start the development server
-npm run dev
-
-# Run linter (oxlint)
-npm run lint
-
-# Typecheck and build for production
-npm run build
-
-# Preview the production build locally
-npm run preview
+npm run dev      # Local server + /api/coach Gemini proxy (reads GEMINI_API_KEY from .env.local)
+npm run lint     # Scoped oxlint (src/, api/, vite.config.ts)
+npm run build    # Strict tsc -b && vite build
+npm run preview  # Preview production build
 ```
 
-### Optional Server-Side Gemini Configuration
+### Server-Side Gemini Setup
 
-BuckSave works out of the box using the local NLP coach engine (`src/lib/coachEngine.ts`). To enable live Gemini responses on the server route:
-
-1. Copy `.env.example` to `.env.local` (never commit `.env.local` or real keys).
-2. Set `GEMINI_API_KEY` in `.env.local` for Vercel dev deployments, or configure `GEMINI_API_KEY` in your Vercel Project Settings → Environment Variables.
-3. No API key field is exposed or requested anywhere in the client UI.
+1. Copy `.env.example` to `.env.local` (never commit `.env.local`).
+2. Add `GEMINI_API_KEY=your_key` in `.env.local` (and in **Vercel → Settings → Environment Variables** when deploying).
+3. Restart `npm run dev` so Vite loads `.env.local` server-side. No API key input is ever shown in the browser UI.

@@ -93,21 +93,19 @@ export function DashboardHome({
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-ink-muted tabular-nums">
-          <span>
-            <span aria-hidden="true">🔥</span>{' '}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-ink-muted tabular-nums">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card border border-hairline">
+            <span aria-hidden="true">🔥</span>
             <strong className="font-semibold text-ink">{profile.streakDays}d</strong>
           </span>
-          <span>·</span>
-          <span>
-            <span aria-hidden="true">🏃</span>{' '}
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card border border-hairline">
+            <span aria-hidden="true">🏃</span>
             <strong className="font-semibold text-ink">{formatINR(profile.weeklySaveTarget)}/wk</strong>
           </span>
-          <span>·</span>
           <button
             type="button"
             onClick={() => onGoTab('leaks')}
-            className="inline-flex items-center gap-1 hover:text-ink surface-transition cursor-pointer"
+            className="btn-press inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card border border-hairline hover:border-hairline-strong hover:text-ink cursor-pointer"
           >
             <Flame className={`w-3.5 h-3.5 ${leaks.length > 0 ? 'text-accent' : 'text-ink-muted'}`} strokeWidth={1.75} />
             <strong className="font-semibold text-ink">{leaks.length}</strong>{' '}
@@ -144,18 +142,11 @@ export function DashboardHome({
             </div>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onDismissBanner(currentWeek)}
-              className="btn-press h-9 px-3.5 rounded-xl bg-raised border border-hairline text-xs font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
-            >
-              Later
-            </button>
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
             <button
               type="button"
               onClick={() => setWrappedOpen(true)}
-              className="btn-press h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="btn-press col-span-2 sm:col-span-1 h-10 sm:h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
               Play Wrapped
@@ -163,10 +154,17 @@ export function DashboardHome({
             <button
               type="button"
               onClick={() => onGoTab('weekly')}
-              className="btn-press h-9 px-3.5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              className="btn-press h-10 sm:h-9 px-3.5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               Run it
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDismissBanner(currentWeek)}
+              className="btn-press h-10 sm:h-9 px-3.5 rounded-xl bg-raised border border-hairline text-xs font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong flex items-center justify-center cursor-pointer"
+            >
+              Later
             </button>
           </div>
         </div>
@@ -183,9 +181,9 @@ export function DashboardHome({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-mono text-ink-muted">Stacked so far</div>
-                <div className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-ink truncate">
-                  {formatINR(profile.savedTotal)}
-                  <span className="text-sm font-normal text-ink-muted ml-2">
+                <div className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-ink flex flex-wrap items-baseline gap-x-2">
+                  <span>{formatINR(profile.savedTotal)}</span>
+                  <span className="text-sm font-normal text-ink-muted">
                     / {formatINR(profile.goalTarget)}
                   </span>
                 </div>
@@ -330,7 +328,7 @@ export function DashboardHome({
               ))}
             </div>
 
-            <form onSubmit={handleCustomSave} className="flex flex-col sm:flex-row gap-2">
+            <form onSubmit={handleCustomSave} className="grid grid-cols-12 sm:flex gap-2">
               <input
                 type="number"
                 min={1}
@@ -339,7 +337,7 @@ export function DashboardHome({
                 onChange={(e) => setCustomAmount(e.target.value)}
                 placeholder="Amount (₹)"
                 aria-label="Custom save amount"
-                className="w-full sm:w-28 h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+                className="col-span-5 sm:w-28 h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
               />
               <input
                 type="text"
@@ -347,12 +345,12 @@ export function DashboardHome({
                 onChange={(e) => setCustomNote(e.target.value)}
                 placeholder="Note (e.g. Skipped cab)"
                 aria-label="Save note"
-                className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+                className="col-span-7 sm:flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
               />
               <button
                 type="submit"
                 disabled={!customAmount || Number(customAmount) <= 0}
-                className="btn-press h-10 px-4 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                className="btn-press col-span-12 h-11 sm:h-10 px-4 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
               >
                 <Plus className="w-4 h-4" strokeWidth={1.5} />
                 Log

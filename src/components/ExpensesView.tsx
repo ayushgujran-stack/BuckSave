@@ -114,8 +114,8 @@ export function ExpensesView({
     const maxVal = Math.max(0, ...Array.from(totals.values()))
     const shortNames: Record<ExpenseCategory, string> = {
       'Food & Chai': 'Chai',
-      Delivery: 'Delivery',
-      Commute: 'Commute',
+      Delivery: 'Deliv',
+      Commute: 'Ride',
       Subscriptions: 'Subs',
       Study: 'Study',
       Fun: 'Fun',
@@ -160,8 +160,8 @@ export function ExpensesView({
         onSubmit={handleSubmit}
         className="rounded-2xl bg-card border border-hairline p-4 sm:p-5 space-y-3"
       >
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-          <div className="sm:col-span-5 min-w-0">
+        <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 sm:gap-3">
+          <div className="col-span-2 sm:col-span-5 min-w-0">
             <label htmlFor="exp-title" className="block text-[11px] font-mono text-ink-muted mb-1">
               Expense
             </label>
@@ -171,10 +171,10 @@ export function ExpensesView({
               value={title}
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder="e.g. Cold coffee, Auto, Spotify"
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />
           </div>
-          <div className="sm:col-span-2 min-w-0">
+          <div className="col-span-1 sm:col-span-2 min-w-0">
             <label htmlFor="exp-amount" className="block text-[11px] font-mono text-ink-muted mb-1">
               Amount (₹)
             </label>
@@ -186,10 +186,10 @@ export function ExpensesView({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="140"
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />
           </div>
-          <div className="sm:col-span-3 min-w-0">
+          <div className="col-span-1 sm:col-span-3 min-w-0">
             <label htmlFor="exp-category" className="block text-[11px] font-mono text-ink-muted mb-1">
               Category
             </label>
@@ -200,7 +200,7 @@ export function ExpensesView({
                 setManualCategory(true)
                 setCategory(e.target.value as ExpenseCategory)
               }}
-              className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink focus:outline-none focus:border-ink cursor-pointer"
+              className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink focus:outline-none focus:border-ink cursor-pointer"
             >
               {SPEND_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -209,11 +209,11 @@ export function ExpensesView({
               ))}
             </select>
           </div>
-          <div className="sm:col-span-2 flex items-end">
+          <div className="col-span-2 sm:col-span-2 flex items-end">
             <button
               type="submit"
               disabled={!title.trim() || !amount || Number(amount) <= 0}
-              className="btn-press w-full h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+              className="btn-press w-full h-11 sm:h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4" strokeWidth={1.5} />
               Log it
@@ -263,7 +263,9 @@ export function ExpensesView({
               <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <XAxis
                   dataKey="short"
-                  tick={{ fill: '#8a8a93', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                  interval={0}
+                  padding={{ left: 6, right: 6 }}
+                  tick={{ fill: '#8a8a93', fontSize: 10, fontFamily: 'JetBrains Mono' }}
                   axisLine={{ stroke: 'rgba(250,250,250,0.08)' }}
                   tickLine={false}
                 />
@@ -290,7 +292,7 @@ export function ExpensesView({
 
       {/* Filters & Categorized Ledger */}
       <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {(['All', ...ALL_CATEGORIES] as const).map((cat) => {
               const active = filterCategory === cat
@@ -299,7 +301,7 @@ export function ExpensesView({
                   key={cat}
                   type="button"
                   onClick={() => setFilterCategory(cat)}
-                  className={`btn-press h-8 px-3 rounded-lg text-xs font-medium border cursor-pointer ${
+                  className={`btn-press h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap ${
                     active
                       ? 'bg-ink text-canvas border-ink'
                       : 'bg-raised text-ink-secondary border-hairline hover:text-ink'
@@ -315,7 +317,7 @@ export function ExpensesView({
             type="button"
             onClick={() => setRecurringOnly((v) => !v)}
             aria-pressed={recurringOnly}
-            className={`btn-press h-8 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer ${
+            className={`btn-press self-start sm:self-auto h-9 sm:h-8 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer shrink-0 ${
               recurringOnly
                 ? 'bg-accent-soft border-accent text-accent'
                 : 'bg-raised border-hairline text-ink-secondary hover:text-ink'

@@ -217,7 +217,7 @@ export function Onboarding({
   }
 
   return (
-    <div className="min-h-screen bg-canvas flex flex-col px-4 py-6 sm:px-6 sm:py-8 md:px-12">
+    <div className="min-h-dvh bg-canvas flex flex-col px-4 py-5 sm:px-6 sm:py-8 md:px-12 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="max-w-4xl w-full mx-auto flex items-center justify-between gap-4">
         <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
 
@@ -261,12 +261,12 @@ export function Onboarding({
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={!trimmedName}
                 onClick={() => setStep(2)}
-                className="btn-press h-12 px-6 rounded-xl bg-ink text-canvas text-[15px] font-medium flex items-center gap-2 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                className="btn-press h-12 px-5 sm:px-6 rounded-xl bg-ink text-canvas text-[15px] font-medium flex items-center justify-center gap-2 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
               >
                 Continue
                 <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
@@ -274,7 +274,7 @@ export function Onboarding({
               <button
                 type="button"
                 onClick={onStartDemo}
-                className="btn-press h-12 px-5 rounded-xl bg-raised border border-hairline text-[15px] font-medium text-ink hover:border-hairline-strong cursor-pointer"
+                className="btn-press h-12 px-5 rounded-xl bg-raised border border-hairline text-[15px] font-medium text-ink hover:border-hairline-strong cursor-pointer flex items-center justify-center"
               >
                 Peep demo
               </button>
@@ -337,7 +337,7 @@ export function Onboarding({
                     key={preset.id}
                     type="button"
                     onClick={() => handlePickPreset(preset)}
-                    className={`btn-press p-5 sm:p-6 rounded-2xl border text-center flex flex-col items-center justify-center gap-4 min-h-[144px] sm:min-h-[156px] cursor-pointer min-w-0 ${
+                    className={`btn-press p-4 sm:p-6 rounded-2xl border text-center flex flex-col items-center justify-center gap-3 sm:gap-4 min-h-[116px] sm:min-h-[156px] cursor-pointer min-w-0 ${
                       active
                         ? 'bg-ink text-canvas border-ink'
                         : 'bg-card text-ink border-hairline hover:border-hairline-strong'
@@ -386,7 +386,7 @@ export function Onboarding({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="btn-press h-12 px-4 rounded-xl bg-raised border border-hairline text-ink hover:border-hairline-strong cursor-pointer"
+                className="btn-press h-12 w-12 sm:w-auto sm:px-4 rounded-xl bg-raised border border-hairline text-ink hover:border-hairline-strong cursor-pointer flex items-center justify-center shrink-0"
                 aria-label="Back"
               >
                 <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
@@ -394,7 +394,7 @@ export function Onboarding({
               <button
                 type="button"
                 onClick={handleStep2Next}
-                className="btn-press h-12 px-6 rounded-xl bg-ink text-canvas text-[15px] font-medium flex items-center gap-2 cursor-pointer"
+                className="btn-press flex-1 sm:flex-none h-12 px-6 rounded-xl bg-ink text-canvas text-[15px] font-medium flex items-center justify-center gap-2 cursor-pointer"
               >
                 Next
                 <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
@@ -476,7 +476,7 @@ export function Onboarding({
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="btn-press h-12 px-4 rounded-xl bg-raised border border-hairline text-ink hover:border-hairline-strong cursor-pointer"
+                className="btn-press h-12 w-12 sm:w-auto sm:px-4 rounded-xl bg-raised border border-hairline text-ink hover:border-hairline-strong cursor-pointer flex items-center justify-center shrink-0"
                 aria-label="Back"
               >
                 <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
@@ -484,7 +484,7 @@ export function Onboarding({
               <button
                 type="button"
                 onClick={handleStartReveal}
-                className="btn-press h-12 px-6 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-[15px] font-medium flex items-center gap-2 cursor-pointer"
+                className="btn-press flex-1 sm:flex-none h-12 px-6 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-[15px] font-medium flex items-center justify-center gap-2 cursor-pointer"
               >
                 Lock in {goalLabel}
                 <ArrowRight className="w-4 h-4" strokeWidth={1.5} />

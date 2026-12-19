@@ -81,7 +81,7 @@ export function App() {
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row">
       {/* Mobile Top Bar (< 768px) */}
-      <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-card border-b border-hairline flex items-center justify-between gap-3">
+      <header className="md:hidden sticky top-0 z-30 h-14 px-4 pt-[env(safe-area-inset-top)] bg-card/95 backdrop-blur-sm border-b border-hairline flex items-center justify-between gap-3">
         <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
         <ProfileMenu
           profiles={profiles}
@@ -167,7 +167,7 @@ export function App() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 px-4 pt-4 pb-24 md:px-8 md:py-8">
+      <main className="flex-1 min-w-0 px-4 pt-4 pb-28 md:px-8 md:py-8">
         <div className="max-w-[1120px] mx-auto min-w-0">
           {tab === 'home' && (
             <DashboardHome
@@ -223,7 +223,7 @@ export function App() {
       {/* Mobile Bottom Tab Bar (< 768px) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-card/95 border-t border-hairline px-2 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 min-h-[64px] pb-[env(safe-area-inset-bottom)] bg-card/95 backdrop-blur-sm border-t border-hairline px-2 py-1 grid grid-cols-5 items-center"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon
@@ -234,13 +234,13 @@ export function App() {
               type="button"
               onClick={() => setTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl surface-transition cursor-pointer ${
-                active ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-1 rounded-xl surface-transition cursor-pointer ${
+                active ? 'text-ink bg-raised/70' : 'text-ink-muted hover:text-ink-secondary'
               }`}
             >
               <Icon
-                className={`w-4 h-4 ${active ? 'text-accent' : ''}`}
-                strokeWidth={1.5}
+                className={`w-[18px] h-[18px] ${active ? 'text-accent' : ''}`}
+                strokeWidth={1.6}
               />
               <span className="text-[11px] font-medium leading-none">{item.label}</span>
             </button>

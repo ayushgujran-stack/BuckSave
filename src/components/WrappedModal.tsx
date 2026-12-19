@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Download, Share2, Sparkles, X } from 'lucide-react'
 import { formatINR } from '../data/presets'
 import { computeWrappedStats, renderWrappedSharePng } from '../lib/wrapped'
@@ -231,15 +232,18 @@ export function WrappedModal({ profile, onClose }: Props) {
   const [displaySaved, setDisplaySaved] = useState(0)
   const [shareNote, setShareNote] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
+  const progressRef = useRef(0)
 
   const theme = SLIDE_THEMES[slide]
 
   const goNext = useCallback(() => {
+    progressRef.current = 0
     setProgress(0)
     setSlide((s) => (s < SLIDE_COUNT - 1 ? s + 1 : s))
   }, [])
 
   const goPrev = useCallback(() => {
+    progressRef.current = 0
     setProgress(0)
     setSlide((s) => (s > 0 ? s - 1 : 0))
   }, [])
@@ -248,14 +252,16 @@ export function WrappedModal({ profile, onClose }: Props) {
   useEffect(() => {
     if (paused || slide === SLIDE_COUNT - 1) return
     const start = performance.now()
-    const baseProgress = progress
+    const baseProgress = progressRef.current
     let rafId = 0
 
     const tick = (now: number) => {
       const elapsed = now - start
       const next = Math.min(1, baseProgress + elapsed / SLIDE_DURATION_MS)
+      progressRef.current = next
       setProgress(next)
       if (next >= 1) {
+        progressRef.current = 0
         setProgress(0)
         setSlide((s) => Math.min(SLIDE_COUNT - 1, s + 1))
         return
@@ -265,8 +271,6 @@ export function WrappedModal({ profile, onClose }: Props) {
 
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-    // Intentionally re-run only when slide or pause state changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide, paused])
 
   // Counting-up rupees on Slide 1 (Total Stacked)
@@ -358,12 +362,21 @@ export function WrappedModal({ profile, onClose }: Props) {
     }
   }
 
-  return (
+  // Lock background page scroll while Wrapped is open (prevents mobile rubber-band / overflow)
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [])
+
+  const overlay = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="BuckSave Wrapped"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden select-none text-white"
+      className="fixed inset-0 z-50 h-dvh w-full max-w-full flex items-center justify-center overflow-hidden overscroll-none select-none text-white touch-pan-y"
       style={{
         background: theme.bg,
         transition: 'background 580ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -382,8 +395,8 @@ export function WrappedModal({ profile, onClose }: Props) {
         style={{ backgroundColor: theme.accent, transition: 'background-color 580ms ease' }}
       />
 
-      {/* Story Container (portrait framed on laptop, full-screen on mobile) */}
-      <div className="relative z-10 w-full max-w-[460px] h-full sm:h-[92vh] sm:max-h-[820px] sm:rounded-[32px] sm:border sm:border-white/15 sm:shadow-2xl flex flex-col justify-between px-6 py-6 sm:py-7 overflow-hidden backdrop-blur-[2px]">
+      {/* Story Container (portrait framed on laptop, exact fit on mobile) */}
+      <div className="relative z-10 w-full max-w-[440px] h-full sm:h-[92vh] sm:max-h-[820px] sm:rounded-[32px] sm:border sm:border-white/15 sm:shadow-2xl flex flex-col justify-between px-5 sm:px-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-7 overflow-hidden backdrop-blur-[2px] min-w-0">
         {/* Top Progress Bars + Header */}
         <div className="space-y-4">
           <div className="grid grid-cols-5 gap-1.5">
@@ -428,33 +441,33 @@ export function WrappedModal({ profile, onClose }: Props) {
           className="flex-1 flex flex-col justify-center py-6 animate-rise relative z-20"
         >
           {slide === 0 && (
-            <div className="space-y-5">
+            <div className="space-y-4 min-w-0">
               <span
                 className="inline-block font-mono text-xs font-semibold px-3 py-1 rounded-full bg-black/30 border border-white/20"
                 style={{ color: theme.accent }}
               >
                 Weekly Drop
               </span>
-              <h2 className="text-4xl sm:text-5xl font-bold tracking-[-0.03em] leading-[1.05]">
+              <h2 className="text-[clamp(2rem,9.5vw,3rem)] font-bold tracking-[-0.03em] leading-[1.06] break-words">
                 Yo {stats.firstName},
                 <br />
                 your money moved.
               </h2>
-              <p className="text-base text-white/80 max-w-xs">
+              <p className="text-sm sm:text-base text-white/80 max-w-xs">
                 Five quick slides on what you saved, what leaked, and how close {stats.goalLabel} really is.
               </p>
             </div>
           )}
 
           {slide === 1 && (
-            <div className="space-y-4">
+            <div className="space-y-4 min-w-0">
               <span
                 className="inline-block font-mono text-xs font-semibold uppercase tracking-wider"
                 style={{ color: theme.accent }}
               >
                 Total stacked
               </span>
-              <div className="text-6xl sm:text-7xl font-bold font-mono tabular-nums tracking-[-0.04em] leading-none">
+              <div className="text-[clamp(2.75rem,13vw,4.5rem)] font-bold font-mono tabular-nums tracking-[-0.04em] leading-none break-all">
                 {formatINR(displaySaved)}
               </div>
               <div className="flex flex-wrap items-center gap-2 pt-2">
@@ -534,19 +547,19 @@ export function WrappedModal({ profile, onClose }: Props) {
           )}
 
           {slide === 4 && (
-            <div className="space-y-5">
+            <div className="space-y-4 min-w-0">
               <span
                 className="inline-block font-mono text-xs font-semibold uppercase tracking-wider"
                 style={{ color: theme.accent }}
               >
                 Share card
               </span>
-              <div className="rounded-3xl bg-black/35 border border-white/25 p-6 space-y-4">
-                <div className="text-xs font-mono text-white/70">{stats.weekKey} · {stats.firstName}</div>
-                <div className="text-5xl sm:text-6xl font-bold font-mono tabular-nums tracking-[-0.04em] leading-none">
+              <div className="rounded-3xl bg-black/35 border border-white/25 p-5 sm:p-6 space-y-3.5 min-w-0">
+                <div className="text-xs font-mono text-white/70 truncate">{stats.weekKey} · {stats.firstName}</div>
+                <div className="text-[clamp(2.5rem,12vw,3.75rem)] font-bold font-mono tabular-nums tracking-[-0.04em] leading-none">
                   {stats.remaining === 0 ? 'Done' : `${stats.weeksLeft} wks`}
                 </div>
-                <div className="text-lg font-semibold text-white/90">
+                <div className="text-base sm:text-lg font-semibold text-white/90 break-words">
                   {stats.remaining === 0
                     ? `${stats.goalLabel} manifested`
                     : `away from ${stats.goalLabel}`}
@@ -641,4 +654,6 @@ export function WrappedModal({ profile, onClose }: Props) {
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(overlay, document.body) : null
 }

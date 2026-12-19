@@ -226,6 +226,48 @@
   - **Root cause:** New profiles started with `streakDays: 1` and `lastSaveDate: undefined`, so the very first save on Day 1 jumped `1 → 2`, and missed days never reset the streak.
   - **Fix:** Added `computeConsecutiveStreak(transactions)` — derives streak strictly from unique local calendar days with `save`/`skip` entries (`0d` with zero saves, `1d` after saving once or multiple times on Day 1, increments only on consecutive days, automatically resets to `0d` after a missed day, recalculates cleanly on edit/delete/hydrate). Added consecutive daily demo saves so Arjun's demo profile shows a real consecutive streak.
 
+### 16:06 — Full Code Audit, Mobile Overhaul & README Sync
+- **Static & Hygiene Audit:** `npm run lint` (`0` warnings, `0` errors), `npm run build` (`tsc -b && vite build` in `473ms`), `tsc --noEmit` strict checks green; `0` forbidden competition terms, `0` Firebase/Neon references, `0` password/API key inputs in `src/`.
+- **Mobile Responsiveness Overhaul (`390×844` / notched phones):**
+  - `index.html` & `src/index.css`: Added `viewport-fit=cover`, `-webkit-tap-highlight-color: transparent`, and `.no-scrollbar` utility for smooth horizontal pill strips.
+  - `src/App.tsx`: Safe-area inset padding on mobile header and bottom nav bar (`pb-[env(safe-area-inset-bottom)]`), taller `48px` touch targets with active pill highlight, and `pb-28` main padding so content never clips behind bottom tabs.
+  - `src/components/Onboarding.tsx`: `min-h-dvh` safe-area layout, compact `min-h-[116px]` goal cards so all 6 fit cleanly on mobile, balanced 2-up `Continue` / `Peep demo` buttons, and full-width `Next` / `Lock in` primary actions beside compact icon-only `Back` buttons.
+  - `src/components/DashboardHome.tsx`: Pill-styled top stat strip (`🔥`, `🏃`, live `{N} leaks`), clean mobile banner button grid (`Play Wrapped` full-width on row 1, `Run it` + `Later` balanced 2-up on row 2), and `12`-col mobile Quick Stash form with `44px` inputs/buttons.
+  - `src/components/CoachView.tsx`: Fixed mobile viewport height (`h-[calc(100dvh-11rem)] min-h-0`) so the message stream scrolls cleanly and the composer stays pinned above bottom nav; single-row scrollable quick prompt chips; `44px` Mic & Send touch targets.
+  - `src/components/ExpensesView.tsx` & `src/components/SubscriptionsPanel.tsx`: Paired Amount/Category (and Amount/Type) side-by-side on mobile (`grid-cols-2`), full-width `Log it` / `Add bill` (`44px`), and horizontal scroll filter pill strips.
+  - `src/components/LeaksView.tsx` & `src/components/WeeklyView.tsx`: Full-width mobile `Skipped it` and `Lock week` buttons (`40–44px`), scrollable habit selector strip on mobile.
+  - `src/components/VoiceOverlay.tsx` & `src/components/WrappedModal.tsx`: Switched to `h-dvh` + safe-area top/bottom insets and `56px` Cancel/Send orb controls.
+- **Logic Bug Fixed (`src/components/WrappedModal.tsx`):** Replaced stale closure `progress` dependency in the slide auto-advance timer with `progressRef.current` (removed `eslint-disable-next-line react-hooks/exhaustive-deps`) so pause/resume is exact.
+- **Mobile Browser Verification (`390×844`) — 6 Real Bugs Caught & Fixed:**
+  1. **Critical portal fix (`WrappedModal.tsx`, `VoiceOverlay.tsx`):** Ancestor `.animate-rise` (`transform: translateY(0)`) trapped `position: fixed` overlays inside the scrolling container (`height: 1596px`), clipping Wrapped controls off-screen on mobile. Moved both overlays to `createPortal(..., document.body)` so they lock cleanly to the true viewport (`100dvh`).
+  2. **Home (`DashboardHome.tsx`):** Changed goal target container to `flex-wrap` so `/ ₹28,000` never truncates to `/ ₹...` next to `Tweak goal`.
+  3. **Expenses (`ExpensesView.tsx`):** Shortened x-axis labels (`Deliv`, `Ride`), set `interval={0}`, `fontSize: 10`, and wrapped category filter pills cleanly (`flex-wrap`).
+  4. **Weekly (`WeeklyView.tsx`):** Switched habit focus pills to `flex-wrap` so pills `2–9` never clip horizontally.
+  5. **Coach (`CoachView.tsx`):** Wrapped quick-prompt chips so `hype me up` never clips on narrow phones.
+  6. **Leaks & Subs (`LeaksView.tsx`, `SubscriptionsPanel.tsx`):** Removed title truncation on leak cards and removed dangling `·` separators in wrapped `Subs & Bills` summary totals.
+- **Documentation Sync (`README.md`):** Updated `README.md` to accurately document BuckSave Wrapped, live Voice Orb, Subs & Bills tracker, unified `detectAllLeaks()`, consecutive-day streak, trade-off math engine, and active Gemini model chain (`gemini-flash-lite-latest` → `gemini-3-flash-preview` → `gemini-flash-latest`), removing outdated `ledger-riffle` and `gemini-2.0-flash` references.
+
+### 18:50 — Final Deep Audit & All-Green Mobile Verification
+- **2 additional subtle bugs fixed:**
+  1. **`api/coach.ts` parity & safe parsing:** Stopped early-breaking on `HTTP 400` (so model fallback continues cleanly like `vite.config.ts`), added safe `JSON.parse` for string `req.body`, raised serverless timeout to `6500ms`, and surfaced exact `lastReason` status tags on fallback.
+  2. **`src/components/CoachView.tsx` optimistic streak:** Updated `optimisticProfile` to recompute `streakDays` via `computeConsecutiveStreak()` before calling Coach so a user's first save reflects `1d streak` immediately in the reply.
+- **Verification Results:**
+  - `npm run lint` (`oxlint src/ api/ vite.config.ts`): **0 warnings, 0 errors**.
+  - `npm run build` (`tsc -b && vite build`) + strict `tsc --noEmit`: **PASS**.
+  - Compiled logic test suite (21 assertions across `presets.ts`, `coachEngine.ts`, `wrapped.ts`): **21/21 PASS**.
+  - Live **`390×844` mobile browser re-check** across `Home`, `BuckSave Wrapped` (`390×844` exact viewport portal), `Coach`, `Expenses`, `Leaks & Subs`, and `Weekly`: **ALL PASS** (`0` console errors, `0` horizontal overflow).
+  - Static hygiene: `0` forbidden competition terms, `0` Firebase/Neon refs, `0` API key/password inputs in UI.
+
+### 19:10 — Deployed Mobile Fixes: Wrapped Sizing & Mobile Speech-to-Text
+- **Why Vercel showed older bugs:** Deployed Vercel build was still serving commit `e9eab54` (before `createPortal` + mobile overhaul).
+- **Wrapped mobile overflow hardening (`src/components/WrappedModal.tsx`):**
+  - Replaced `w-screen` (`100vw`) with `w-full max-w-full overscroll-none` and added `document.body.style.overflow = 'hidden'` scroll lock while open.
+  - Added fluid `clamp(...)` typography (`break-words` / `break-all` for large `₹` figures) so all 5 slides fit crisply on narrow `360–390px` phones.
+- **Mobile speech-to-text overhaul (`src/components/VoiceOverlay.tsx`):**
+  - **Root cause on mobile:** Holding `getUserMedia({ audio: true })` open simultaneously with `SpeechRecognition.start()` conflicted over the hardware microphone lock on Android Chrome / iOS Safari, and `continuous = true` caused stalled/dropped transcripts.
+  - **Fix:** Dedicated mic exclusively to `SpeechRecognition` on mobile (`continuous = false` with smart pause/restart and orb pulse driven by speech events); kept desktop Web Audio RMS waveform intact.
+  - **Zero-dead-end UX:** Added explicit error messaging (`mic blocked`, `mic busy`, `speech unavailable`), tap-orb-to-retry/resume, and a built-in **Keyboard / Type instead** fallback input inside the overlay so users can always send input on every browser (including in-app WebViews).
+
 ### 12:59 — Expenses Cleanup & Streak Indicator
 - **Removed Hairline `ledger-riffle` category cards (`src/components/ExpensesView.tsx`):** Deleted the decorative isometric category-card panel and expanded the Recharts **Spend split** bar chart to full width for cleaner, faster scanning.
 - **Streak badge (`src/components/DashboardHome.tsx`):** Added the fire emoji (`🔥`) directly beside the streak counter and running emoji (`🏃`) beside weekly pace per team request.

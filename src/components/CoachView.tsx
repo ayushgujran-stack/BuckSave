@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, MessageSquare, Mic } from 'lucide-react'
+import { computeConsecutiveStreak } from '../data/presets'
 import { parseMessageEntries, requestCoachReply } from '../lib/coachEngine'
 import type { ChatMessage, Transaction, UserProfile } from '../types'
 import { VoiceOverlay } from './VoiceOverlay'
@@ -58,10 +59,12 @@ export function CoachView({
       date: nowIso,
     }))
 
+    const nextTransactions = [...optimisticCreated, ...profile.transactions]
     const optimisticProfile: UserProfile = {
       ...profile,
       savedTotal: profile.savedTotal + saveDelta,
-      transactions: [...optimisticCreated, ...profile.transactions],
+      streakDays: computeConsecutiveStreak(nextTransactions),
+      transactions: nextTransactions,
     }
 
     if (entries.length > 0) {
@@ -98,7 +101,7 @@ export function CoachView({
   }
 
   return (
-    <div className="space-y-5 animate-rise flex flex-col min-h-[calc(100vh-12rem)] md:min-h-[calc(100vh-6rem)]">
+    <div className="space-y-4 animate-rise flex flex-col h-[calc(100dvh-11rem)] md:h-[calc(100dvh-5rem)] min-h-0">
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
@@ -113,14 +116,14 @@ export function CoachView({
       </div>
 
       {/* Quick Prompt Chips */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {QUICK_PROMPTS.map((chip) => (
           <button
             key={chip}
             type="button"
             disabled={isSending}
             onClick={() => void sendMessage(chip)}
-            className="btn-press h-8 px-3 rounded-lg bg-card border border-hairline hover:border-hairline-strong text-xs font-medium text-ink-secondary hover:text-ink disabled:opacity-40 cursor-pointer"
+            className="btn-press h-8 px-3 rounded-lg bg-card border border-hairline hover:border-hairline-strong text-xs font-medium text-ink-secondary hover:text-ink disabled:opacity-40 cursor-pointer whitespace-nowrap"
           >
             {chip}
           </button>
@@ -128,8 +131,8 @@ export function CoachView({
       </div>
 
       {/* Message Stream */}
-      <div className="flex-1 rounded-2xl bg-card border border-hairline p-4 sm:p-5 flex flex-col justify-between gap-4 min-h-[340px] min-w-0">
-        <div className="space-y-3 overflow-y-auto max-h-[52vh] pr-1">
+      <div className="flex-1 rounded-2xl bg-card border border-hairline p-3.5 sm:p-5 flex flex-col justify-between gap-3 min-h-0 min-w-0">
+        <div className="flex-1 space-y-3 overflow-y-auto pr-1 min-h-0">
           {profile.messages.map((msg) => {
             const isUser = msg.role === 'user'
             return (
@@ -173,9 +176,9 @@ export function CoachView({
         {/* Composer */}
         <form
           onSubmit={handleSubmit}
-          className="pt-3 border-t border-hairline flex items-center gap-2 min-w-0"
+          className="pt-3 border-t border-hairline flex items-center gap-2 min-w-0 shrink-0"
         >
-          <div className="w-9 h-9 rounded-xl bg-raised border border-hairline flex items-center justify-center text-ink-muted shrink-0">
+          <div className="hidden sm:flex w-10 h-10 rounded-xl bg-raised border border-hairline items-center justify-center text-ink-muted shrink-0">
             <MessageSquare className="w-4 h-4" strokeWidth={1.5} />
           </div>
           <input
@@ -185,14 +188,14 @@ export function CoachView({
             placeholder='Drop "140 cold coffee" or "saved 250"'
             aria-label="Message BuckSave coach"
             disabled={isSending}
-            className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+            className="flex-1 min-w-0 h-11 sm:h-10 px-3.5 sm:px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
           />
           <button
             type="button"
             onClick={() => setVoiceOpen(true)}
             disabled={isSending}
             aria-label="Speak message"
-            className="btn-press h-10 w-10 rounded-xl bg-raised border border-hairline hover:border-hairline-strong text-ink-secondary hover:text-ink flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
+            className="btn-press h-11 w-11 sm:h-10 sm:w-10 rounded-xl bg-raised border border-hairline hover:border-hairline-strong text-ink-secondary hover:text-ink flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
           >
             <Mic className="w-4 h-4" strokeWidth={1.5} />
           </button>
@@ -200,7 +203,7 @@ export function CoachView({
             type="submit"
             disabled={!input.trim() || isSending}
             aria-label="Send message"
-            className="btn-press h-10 w-10 rounded-xl bg-accent hover:bg-accent-hover text-canvas flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
+            className="btn-press h-11 w-11 sm:h-10 sm:w-10 rounded-xl bg-accent hover:bg-accent-hover text-canvas flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
           >
             <ArrowUp className="w-4 h-4" strokeWidth={1.75} />
           </button>

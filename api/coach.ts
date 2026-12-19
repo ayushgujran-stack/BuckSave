@@ -40,7 +40,12 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ fallback: true, reason: 'no_server_key' })
   }
 
-  const body: RequestBody = req.body || {}
+  let body: RequestBody = {}
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {}
+  } catch {
+    body = {}
+  }
   const p = body.profile || {}
   const firstName = (p.name || 'friend').split(' ')[0]
   const entrySummary = Array.isArray(body.parsedEntries) && body.parsedEntries.length > 0
@@ -57,9 +62,10 @@ export default async function handler(req: any, res: any) {
     `User said: "${body.message || ''}"`,
   ].join(' ')
 
+  let lastReason = 'no_response'
   for (const model of MODELS) {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 5500)
+    const timer = setTimeout(() => controller.abort(), 6500)
     try {
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
@@ -77,7 +83,8 @@ export default async function handler(req: any, res: any) {
       )
       clearTimeout(timer)
       if (!response.ok) {
-        if (response.status === 400 || response.status === 401 || response.status === 403) {
+        lastReason = `${model}:HTTP_${response.status}`
+        if (response.status === 401 || response.status === 403) {
           break
         }
         continue
@@ -87,11 +94,13 @@ export default async function handler(req: any, res: any) {
       if (text) {
         return res.status(200).json({ text, source: 'gemini', model })
       }
-    } catch {
+      lastReason = `${model}:empty_candidate`
+    } catch (err) {
       clearTimeout(timer)
+      lastReason = `${model}:${err instanceof Error ? err.name : 'fetch_error'}`
       continue
     }
   }
 
-  return res.status(200).json({ fallback: true, reason: 'gemini_unavailable' })
+  return res.status(200).json({ fallback: true, reason: lastReason })
 }
