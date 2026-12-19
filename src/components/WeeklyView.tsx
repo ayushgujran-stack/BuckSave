@@ -317,7 +317,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
             </div>
 
             <p className="text-xs text-ink-muted leading-relaxed">
-              Your reminder banner appears on Home once each ISO week until you check in or snooze it.
+              Shows on Home once a week after day 7.
             </p>
           </div>
         </section>
@@ -332,7 +332,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
 
         {checkIns.length === 0 ? (
           <p className="text-xs text-ink-muted py-3">
-            No weekly check-ins saved yet. Complete this week's review above to store it locally.
+            No check-ins yet.
           </p>
         ) : (
           <div className="divide-y divide-hairline">

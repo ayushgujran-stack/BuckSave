@@ -256,7 +256,7 @@ export function SubscriptionsPanel({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional note (e.g. split with roommate, barely use it)"
+              placeholder="Note (optional)"
               aria-label="Bill note"
               className="w-full h-9 px-3 rounded-lg bg-raised border border-hairline text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />

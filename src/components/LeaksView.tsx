@@ -120,9 +120,9 @@ export function LeaksView({
           <div className="w-10 h-10 rounded-xl bg-raised border border-hairline flex items-center justify-center mx-auto text-ink-muted">
             <Flame className="w-4 h-4" strokeWidth={1.5} />
           </div>
-          <div className="text-sm font-semibold text-ink">Clean slate, no leaks yet</div>
+          <div className="text-sm font-semibold text-ink">No leaks yet</div>
           <p className="text-xs text-ink-secondary max-w-md mx-auto">
-            Mark a spend as a repeat leak, add a subscription, or log the same spend twice and it shows up here.
+            Flag a repeat spend or add a subscription to surface it here.
           </p>
         </div>
       ) : (

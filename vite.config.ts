@@ -84,7 +84,10 @@ function coachDevPlugin(geminiKey: string): Plugin {
               const data = (await response.json()) as {
                 candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
               }
-              const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+              const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+              const text = rawText
+                ? rawText.replace(/\*\*|__/g, '').replace(/^#+\s*/gm, '').replace(/!+/g, '.').trim()
+                : ''
               if (text) {
                 res.statusCode = 200
                 res.setHeader('Content-Type', 'application/json')

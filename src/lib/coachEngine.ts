@@ -575,6 +575,15 @@ export function buildCoachReply(
       return { text: pick(acks, seed), tag: 'Coach', kind: 'tip' }
     }
 
+    // Saved summary / "how much have I saved"
+    if (/(how much.*sav|total.*sav|saved so far|my savings)/i.test(lower)) {
+      return {
+        text: `You stacked ${formatINR(profile.savedTotal)} toward ${profile.goalLabel} (${pct}% locked, ${formatINR(remaining)} left). On a ${profile.streakDays}d streak right now.`,
+        tag: 'Saved',
+        kind: 'tip',
+      }
+    }
+
     // Spend summary / "where did my money go"
     if (/(how much.*spen|total.*spen|where.*money|summary|my stats|this week|week spend)/i.test(lower)) {
       const topLine = leaks.length > 0 ? ` Loudest repeat: ${leaks[0].title} (${formatINR(leaks[0].yearlyCost)}/yr).` : ''

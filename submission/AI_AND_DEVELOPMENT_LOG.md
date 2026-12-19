@@ -307,6 +307,13 @@
 
 ### 20:44 — Rolling 7-Day Cashflow & "Net this week" (`src/components/DashboardHome.tsx`)
 - Kept `savedTotal` (goal vault) protected from everyday spends per user decision, and added a compact 3-column rolling 7-day strip right below the goal bar showing **`Saved 7d`**, **`Spent 7d`**, and **`Net this week`** (`savedThisWeek - spentThisWeek`).
+
+### 20:48 — Final Pre-Submission Audit & Clutter Cleanup
+- **Fake-leak bug fixed (`src/components/ExpensesView.tsx`):** `recurring` previously defaulted to `true`, flagging every normal one-off manual expense as a recurring leak. Changed default and post-submit reset to `false`, and reset auto-suggested category when the title input is cleared.
+- **Gemini output sanitization & parity (`api/coach.ts`, `vite.config.ts`):** Aligned `entrySummary` comparison phrasing between serverless and local dev proxies, and stripped accidental markdown (`**`, `__`, `#`) and exclamation marks from live Gemini replies for crisp typography.
+- **Saved summary intent (`src/lib/coachEngine.ts`):** Added offline Coach intent for `"how much have I saved"` / `"total saved"` / `"my savings"`.
+- **UI/UX clutter trim (`DashboardHome.tsx`, `ExpensesView.tsx`, `WeeklyView.tsx`, `LeaksView.tsx`, `SubscriptionsPanel.tsx`):** Removed redundant `No cap, instant` subtitle, tightened vertical spacing in the Home hero card, trimmed verbose empty states/placeholders, and updated outdated Weekly reminder copy to reflect the day-7 Wrapped unlock.
+- **Full verification:** `oxlint` (`0` warnings, `0` errors), `tsc --noEmit` (`0` errors), `vite build` (`437ms`), `0_FORBIDDEN` brand hygiene, `0_SECRETS`, and `ALL_AUDIT_TESTS_PASSED`. Feature freeze complete; ready for PDF & 60–90s pitch video.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

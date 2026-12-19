@@ -196,7 +196,7 @@ export function DashboardHome({
       {/* Asymmetric 12-col primary workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left 7 cols: Progress Hero + Hairline Vault */}
-        <section className="lg:col-span-7 rounded-2xl bg-card border border-hairline p-5 sm:p-6 space-y-5 min-w-0">
+        <section className="lg:col-span-7 rounded-2xl bg-card border border-hairline p-5 sm:p-6 space-y-4 min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-raised border border-hairline flex items-center justify-center text-accent shrink-0">
@@ -362,7 +362,6 @@ export function DashboardHome({
           <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-ink">Quick stash</h2>
-              <span className="text-xs font-mono text-ink-muted">No cap, instant</span>
             </div>
 
             <div className="grid grid-cols-3 gap-2">

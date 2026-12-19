@@ -50,7 +50,7 @@ export default async function handler(req: any, res: any) {
   const firstName = (p.name || 'friend').split(' ')[0]
   const entrySummary = Array.isArray(body.parsedEntries) && body.parsedEntries.length > 0
     ? body.parsedEntries.map((e) => `${e.type} ₹${e.amount} ${e.title} (${e.category})`).join('; ')
-    : 'chat question (no entry)'
+    : 'chat / comparison question (do not log as expense)'
 
   const prompt = [
     `You are BuckSave — ${firstName}'s sharp, funny, non-judgmental Gen Z money friend.`,
@@ -92,7 +92,10 @@ export default async function handler(req: any, res: any) {
         continue
       }
       const data = await response.json()
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+      const text = rawText
+        ? rawText.replace(/\*\*|__/g, '').replace(/^#+\s*/gm, '').replace(/!+/g, '.').trim()
+        : ''
       if (text) {
         return res.status(200).json({ text, source: 'gemini', model })
       }

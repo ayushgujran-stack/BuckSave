@@ -62,15 +62,15 @@ export function ExpensesView({
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState<ExpenseCategory>('Food & Chai')
   const [manualCategory, setManualCategory] = useState(false)
-  const [recurring, setRecurring] = useState(true)
+  const [recurring, setRecurring] = useState(false)
 
   const [filterCategory, setFilterCategory] = useState<ExpenseCategory | 'All'>('All')
   const [recurringOnly, setRecurringOnly] = useState(false)
 
   const handleTitleChange = (val: string) => {
     setTitle(val)
-    if (!manualCategory && val.trim()) {
-      setCategory(detectCategory(val))
+    if (!manualCategory) {
+      setCategory(val.trim() ? detectCategory(val) : 'Food & Chai')
     }
   }
 
@@ -93,6 +93,7 @@ export function ExpensesView({
     setAmount('')
     setManualCategory(false)
     setCategory('Food & Chai')
+    setRecurring(false)
   }
 
   const spendTransactions = useMemo(
@@ -251,11 +252,8 @@ export function ExpensesView({
         </div>
 
         {spendTransactions.length === 0 ? (
-          <div className="h-[220px] rounded-xl bg-raised border border-hairline flex flex-col items-center justify-center text-center px-4">
-            <p className="text-sm font-medium text-ink">Clean slate so far</p>
-            <p className="text-xs text-ink-muted mt-1">
-              Drop a coffee, auto, or sub above.
-            </p>
+          <div className="h-[220px] rounded-xl bg-raised border border-hairline flex items-center justify-center text-center px-4">
+            <p className="text-sm font-medium text-ink-muted">No spends yet</p>
           </div>
         ) : (
           <div className="w-full h-[220px] min-w-0">
