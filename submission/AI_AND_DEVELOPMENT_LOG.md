@@ -283,6 +283,7 @@
 ### 19:55 — Desktop-Only Personalized Originkit UserCursor
 - **Component added via Originkit CLI (`src/components/originkit/ui/usercursor-custom-style.tsx`):** Installed `usercursor` (`custom-style` preset, `#4CC38A` accent matching BuckSave) and its `framer-motion` dependency.
 - **Adapted for full-screen desktop use (`src/components/originkit/ui/usercursor-custom-style.tsx`, `src/App.tsx`):** Enabled `fullScreen` portal mode (`position: fixed; inset: 0; pointer-events: none; z-index: 60`) and `desktopOnly` gating (`(min-width: 768px) and (pointer: fine)` + touch exclusion) so mobile/touch devices keep native touch behavior. Wired `name={firstName}` from `activeProfile.name` so the trailing pill shows the user's onboarding first name; keeps `cursor: text` on inputs/textareas for usability.
+- **Tag tuning (`20:01`):** Made the name pill smaller (`fontSize: size * 0.34`, tighter padding & offset) and stiffer (`labelSpringCfg` stiffness `220 → 460`, damping `26 → 38`, `labelTiltStrength` `17 → 7`).
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

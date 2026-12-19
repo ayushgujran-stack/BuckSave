@@ -126,7 +126,7 @@ function __OriginkitBase_UserCursor(props: Props) {
         []
     )
     const labelSpringCfg = useMemo<SpringOptions>(
-        () => ({ stiffness: 220, damping: 26, mass: 0.7 }),
+        () => ({ stiffness: 460, damping: 38, mass: 0.45 }),
         []
     )
 
@@ -150,7 +150,7 @@ function __OriginkitBase_UserCursor(props: Props) {
             }
         }
         if (labelOffsetUseDefault) {
-            return { x: size * 0.9, y: size * 0.2 + 6 }
+            return { x: size * 0.72, y: size * 0.42 }
         }
         return { x: labelOffsetX, y: labelOffsetY }
     }, [
@@ -192,9 +192,9 @@ function __OriginkitBase_UserCursor(props: Props) {
     // the pill rocks forward and back as the cursor reverses direction.
     const labelTiltTarget = useMotionValue(0)
     const labelRotation = useSpring(labelTiltTarget, {
-        stiffness: 200,
-        damping: 24,
-        mass: 0.6,
+        stiffness: 420,
+        damping: 36,
+        mass: 0.45,
     })
 
     // --- pointer listeners ---------------------------------------------------
@@ -396,9 +396,9 @@ function __OriginkitBase_UserCursor(props: Props) {
                 className={classNames?.labelText}
                 style={{
                     color: textColor,
-                    // Scale label text with Size (≈12px at size 28).
-                    fontSize: Math.max(7, size * 0.43),
-                    lineHeight: 1.1,
+                    // Compact tag size scaled with cursor Size (~10.5px at size 31).
+                    fontSize: Math.max(7, size * 0.34),
+                    lineHeight: 1.05,
                     fontWeight: 600,
                     fontFamily:
                         'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -529,8 +529,8 @@ function CursorLayer(props: {
                         scale,
                         background: color,
                         borderRadius: 999,
-                        // Pill padding scales with Size (≈5/10px at size 28).
-                        padding: `${size * 0.18}px ${size * 0.36}px`,
+                        // Compact pill padding scaled with Size.
+                        padding: `${size * 0.12}px ${size * 0.27}px`,
                         boxShadow:
                             "0 4px 12px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08)",
                         opacity: visible ? 1 : 0,
@@ -643,7 +643,7 @@ const __originkitPresetProps = {
   "showLabel": true,
   "name": "Robert",
   "textColor": "#FAF6F6",
-  "labelTiltStrength": 17,
+  "labelTiltStrength": 7,
   "labelOffsetUseDefault": true,
   "labelOffsetX": 25,
   "labelOffsetY": 12
