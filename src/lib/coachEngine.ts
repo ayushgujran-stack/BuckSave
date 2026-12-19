@@ -49,16 +49,118 @@ const CATEGORY_RULES: { category: ExpenseCategory; patterns: RegExp[] }[] = [
   },
 ]
 
-function stripActionVerbs(text: string): string {
-  return text
-    .replace(
-      /\b(spent|paid|bought|purchased|wasted|waste|leaked|leak|recurring|repeat|repeating|daily|every\s+day|weekly|every\s+week|monthly|every\s+month|for|on|got|saved|save|banked|stashed|skipped|kept|put\s+aside|a|an|the|my|some|rs|inr|rupees|bucks)\b/gi,
-      ' '
-    )
+const SAVE_VERB_RE =
+  /\b(saved|save|saving|banked|stashed|stash|skipped|skip|skipping|kept|put\s+aside|avoided|avoid|put\b.+\bin\s+savings|added?\b.+\bto\s+savings)\b/i
+const SKIP_PHRASE_RE =
+  /\b(skipped|skip|skipping|not\s+(?:taking|going|buying|ordering|using|getting|spending)|didn'?t\s+(?:take|go|buy|order|use|get|spend)|didnt\s+(?:take|go|buy|order|use|get|spend)|avoided|avoid|instead\s+of|no\s+(?:auto|rickshaw|uber|ola|cab|chai|coffee|swiggy|zomato|delivery|snack|order))\b/i
+const SPEND_VERB_RE =
+  /\b(spent|spend|paid|pay|bought|buy|purchased|wasted|waste|leaked|leak|logged|log|cost|got|ordered)\b/i
+
+const FILLER_WORDS = new Set([
+  'i', 'im', 'ive', 'me', 'my', 'mine', 'we', 'our', 'you', 'your',
+  'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being',
+  'it', 'its', 'this', 'that', 'these', 'those', 'there', 'here',
+  'just', 'up', 'down', 'out', 'off', 'over', 'by', 'not', 'no', 'nor',
+  'dont', 'didnt', 'wont', 'cant', 'isnt', 'wasnt', 'instead',
+  'of', 'from', 'to', 'in', 'into', 'at', 'for', 'on', 'with', 'about', 'without',
+  'going', 'go', 'went', 'taking', 'take', 'took', 'using', 'use', 'used',
+  'buying', 'buy', 'bought', 'purchase', 'purchased',
+  'ordering', 'order', 'ordered', 'getting', 'get', 'got',
+  'having', 'have', 'had', 'doing', 'do', 'did',
+  'because', 'since', 'so', 'as', 'if', 'then', 'than', 'and', 'or', 'but',
+  'also', 'too', 'very', 'really', 'actually', 'only', 'even',
+  'today', 'yesterday', 'tonight', 'morning', 'afternoon', 'evening', 'night', 'now',
+  'still', 'already', 'more', 'less', 'much', 'many', 'some', 'any', 'every', 'all',
+  'a', 'an', 'the', 'rs', 'inr', 'rupee', 'rupees', 'buck', 'bucks',
+  'saved', 'save', 'saving', 'savings', 'banked', 'stashed', 'stash',
+  'skipped', 'skip', 'skipping', 'kept', 'put', 'aside', 'added', 'add',
+  'spent', 'spend', 'spending', 'paid', 'pay', 'paying',
+  'wasted', 'waste', 'leaked', 'leak', 'logged', 'log', 'cost', 'worth',
+  'around', 'like', 'maybe', 'avoided', 'avoid',
+  'recurring', 'repeat', 'repeating', 'daily', 'weekly', 'monthly',
+  'day', 'week', 'month', 'year', 'money', 'cash', 'upi',
+])
+
+const COMPOUND_PHRASES: RegExp[] = [
+  /\bauto\s+rickshaw\b/i,
+  /\bcold\s+coffee\b/i,
+  /\bvada\s+pav\b/i,
+  /\bice\s+cream\b/i,
+  /\bdata\s+pack\b/i,
+  /\byoutube\s+premium\b/i,
+  /\bapple\s+music\b/i,
+  /\bjio\s+cinema\b/i,
+  /\btuition\s+fee\b/i,
+  /\blate[\s-]?night\b/i,
+]
+
+function extractItemKeywords(text: string): string {
+  const cleaned = text
     .replace(/₹/g, ' ')
-    .replace(/[.,!?]+/g, ' ')
+    .replace(/['’]/g, '')
+    .replace(/[^a-zA-Z0-9\s-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+
+  if (!cleaned) return ''
+
+  // 1) Prefer recognizable compound phrases or category keywords (deduplicated).
+  const matched: string[] = []
+  const seen = new Set<string>()
+  const addMatch = (phrase: string) => {
+    const norm = phrase.toLowerCase().replace(/\s+/g, ' ').trim()
+    if (!norm || seen.has(norm)) return
+    // Skip if already covered inside an existing longer phrase
+    if (matched.some((m) => m.includes(norm))) return
+    seen.add(norm)
+    matched.push(norm)
+  }
+
+  for (const re of COMPOUND_PHRASES) {
+    const m = cleaned.match(re)
+    if (m) addMatch(m[0])
+  }
+  for (const rule of CATEGORY_RULES) {
+    for (const re of rule.patterns) {
+      const globalRe = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`)
+      for (const m of cleaned.matchAll(globalRe)) {
+        addMatch(m[0])
+      }
+    }
+  }
+
+  if (matched.length > 0) {
+    return matched.slice(0, 2).join(' ')
+  }
+
+  // 2) Fallback: strip filler/stop words, deduplicate, keep up to 3 meaningful words.
+  const words: string[] = []
+  const wordSeen = new Set<string>()
+  for (const raw of cleaned.split(' ')) {
+    const w = raw.toLowerCase().replace(/^-+|-+$/g, '')
+    if (!w || w.length <= 1 || /^\d+$/.test(w)) continue
+    if (FILLER_WORDS.has(w) || wordSeen.has(w)) continue
+    wordSeen.add(w)
+    words.push(w)
+    if (words.length >= 3) break
+  }
+
+  return words.join(' ')
+}
+
+function formatEntryTitle(rawKeyword: string, isSave: boolean, isRecurring: boolean, fullText: string): string {
+  const kw = rawKeyword.trim()
+  if (isSave) {
+    if (!kw) return 'Quick save'
+    const isSkip = SKIP_PHRASE_RE.test(fullText) || kw.length > 0
+    return isSkip ? `Skipped ${kw}` : kw.charAt(0).toUpperCase() + kw.slice(1)
+  }
+  if (!kw) return isRecurring ? 'Recurring leak' : 'Expense'
+  return kw.charAt(0).toUpperCase() + kw.slice(1)
+}
+
+function stripActionVerbs(text: string): string {
+  return extractItemKeywords(text)
 }
 
 export function detectCategory(text: string): ExpenseCategory {
@@ -183,37 +285,39 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
   }
 
   // Long sentences (> 10 words) without explicit logging verb are chat, not quick logs
-  const hasStrictLogVerb = /\b(spent|paid|bought|purchased|saved|save|banked|stashed|skipped|logged|log|wasted|leaked)\b/i.test(
-    lowerAll
-  )
+  const hasStrictLogVerb = SAVE_VERB_RE.test(lowerAll) || SPEND_VERB_RE.test(lowerAll) || /\b(leak|leaked|waste|wasted|recurring)\b/i.test(lowerAll)
   if (trimmed.split(/\s+/).length > 10 && !hasStrictLogVerb) return []
 
-  // Protect digit commas like "17,000" or "1,20,000" before splitting multi-item messages
-  const protectedInput = trimmed.replace(/(\d),(?=\d)/g, '$1__COMMA__')
-  const parts = protectedInput
-    .split(/\s*(?:,|&|\band\b|\+)\s*/i)
-    .map((p) => p.replace(/__COMMA__/g, ',').trim())
-    .filter(Boolean)
+  // Count monetary numbers in the full message (excluding durations/times/counts).
+  const TIME_UNIT_NUM_RE =
+    /\b\d+\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|x|%|percent)\b/gi
+  const scrubbedForCount = trimmed.replace(TIME_UNIT_NUM_RE, ' ')
+  const totalAmounts = scrubbedForCount.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?\d[\d,]*/gi) || []
+
+  // Protect digit commas like "17,000" or "1,20,000" before splitting multi-item messages.
+  // If there is only ONE amount in the whole sentence (e.g., "I saved up 400, not taking auto rickshaw"),
+  // keep the entire sentence together so we can extract the real keyword from the explanation clause.
+  const parts =
+    totalAmounts.length <= 1
+      ? [trimmed]
+      : trimmed
+          .replace(/(\d),(?=\d)/g, '$1__COMMA__')
+          .split(/\s*(?:,|&|\band\b|\+)\s*/i)
+          .map((p) => p.replace(/__COMMA__/g, ',').trim())
+          .filter(Boolean)
 
   const entries: ParsedEntry[] = []
 
   for (const part of parts) {
-    // Reject numbers tied to time, duration, dates, percentages, or counts (e.g. "2 months", "3 tips", "7 am", "50%")
-    if (
-      /\b\d+\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|x|%|percent)\b/i.test(
-        part
-      )
-    ) {
-      continue
-    }
-
-    const match = part.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d[\d,]*)/i)
+    // Reject standalone chunks whose only number is a time/duration/percentage/count
+    const partWithoutTime = part.replace(TIME_UNIT_NUM_RE, ' ')
+    const match = partWithoutTime.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d[\d,]*)/i)
     if (!match) continue
     const amount = Number(match[1].replace(/,/g, ''))
     if (!amount || amount <= 0) continue
 
     const lower = part.toLowerCase()
-    const isSave = /\b(saved|save|banked|stashed|skipped|kept|put\s+aside)\b/i.test(lower)
+    const isSave = SAVE_VERB_RE.test(lower) || /\b(?:didn'?t|didnt|not)\s+(?:take|go|buy|order|spend)\b/i.test(lower) && /\b(sav|skip|avoid|kept|stash|bank)\w*/i.test(lower)
     const isRecurring =
       !isSave &&
       /\b(leak|leaked|waste|wasted|recurring|repeat|repeating|daily|every\s+day|weekly|every\s+week|monthly|every\s+month)\b/i.test(
@@ -222,25 +326,20 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
     const hasCurrencyOrVerb =
       isSave ||
       isRecurring ||
-      /\b(spent|paid|bought|purchased|cost|got|for|on)\b/i.test(lower) ||
+      SPEND_VERB_RE.test(lower) ||
+      /\b(for|on)\b/i.test(lower) ||
       /(?:₹|\brs\.?|\binr\b|\bbucks\b)/i.test(lower)
 
-    const withoutAmount = part.replace(match[0], ' ')
-    const rawTitle = stripActionVerbs(withoutAmount)
+    const withoutAmount = partWithoutTime.replace(match[0], ' ')
+    const keyword = extractItemKeywords(withoutAmount)
 
     // For short log format like "140 cold coffee" require an item word AND amount >= 5
-    if (!hasCurrencyOrVerb && (!rawTitle || amount < 5)) continue
+    if (!hasCurrencyOrVerb && (!keyword || amount < 5)) continue
     // Reject long conversational sentences without explicit spend/save verb or currency symbol
     const wordCount = part.split(/\s+/).length
     if (!hasCurrencyOrVerb && wordCount > 5) continue
 
-    const title = rawTitle
-      ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1)
-      : isSave
-      ? 'Quick save'
-      : isRecurring
-      ? 'Recurring leak'
-      : 'Expense'
+    const title = formatEntryTitle(keyword, isSave, isRecurring, part)
 
     entries.push({
       title,
