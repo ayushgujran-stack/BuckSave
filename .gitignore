@@ -34,3 +34,4 @@ dist-ssr
 
 # Graphify output (contains local workspace paths)
 graphify-out/
+.originkit/

@@ -276,6 +276,15 @@
   - Spend / leak logging → **`Logging`** (warm coral/amber, `speed={1.0}`)
   - General chat / tips → **`Cooking`** (default aurora sweep, `speed={1.0}`)
 
+### 19:41 — Research Knowledge Grounding & Mobile Bottom Nav in Coach
+- **Grounded AI Coach in project research (`api/coach.ts`, `vite.config.ts`, `src/lib/coachEngine.ts`):** Embedded the verified Indian student UPI & behavioral economics findings (`research/economics_research.md`: 75–76% youth UPI spends < ₹2,000, 70–75% lower pain of paying, 40–44% cashback impulse triggers, 50–60% no formal budget, present bias, status quo inertia, ostrich effect, if-then skips) plus all **9 core student money habits** (`research/core_habits_reference.md`) directly into both Gemini prompts and the local fallback coach.
+- **Mobile bottom nav visible in Coach (`src/components/CoachView.tsx`):** Adjusted mobile Coach container from `fixed inset-0 z-40 h-dvh` to `fixed inset-x-0 top-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20` so it remains full-screen above the footer while keeping the mobile tab bar visible and tappable at all times.
+
+### 19:55 — Desktop-Only Personalized Originkit UserCursor
+- **Component added via Originkit CLI (`src/components/originkit/ui/usercursor-custom-style.tsx`):** Installed `usercursor` (`custom-style` preset, `#4CC38A` accent matching BuckSave) and its `framer-motion` dependency.
+- **Adapted for full-screen desktop use (`src/components/originkit/ui/usercursor-custom-style.tsx`, `src/App.tsx`):** Enabled `fullScreen` portal mode (`position: fixed; inset: 0; pointer-events: none; z-index: 60`) and `desktopOnly` gating (`(min-width: 768px) and (pointer: fine)` + touch exclusion) so mobile/touch devices keep native touch behavior. Wired `name={firstName}` from `activeProfile.name` so the trailing pill shows the user's onboarding first name; keeps `cursor: text` on inputs/textareas for usability.
+- **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
+
 ### 12:59 — Expenses Cleanup & Streak Indicator
 - **Removed Hairline `ledger-riffle` category cards (`src/components/ExpensesView.tsx`):** Deleted the decorative isometric category-card panel and expanded the Recharts **Spend split** bar chart to full width for cleaner, faster scanning.
 - **Streak badge (`src/components/DashboardHome.tsx`):** Added the fire emoji (`🔥`) directly beside the streak counter and running emoji (`🏃`) beside weekly pace per team request.

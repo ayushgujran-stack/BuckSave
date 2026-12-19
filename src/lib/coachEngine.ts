@@ -502,6 +502,13 @@ export function buildCoachReply(
         kind: 'tip',
       }
     }
+    if (lower.includes('upi') || lower.includes('cashback') || lower.includes('why do') || lower.includes('overspend') || lower.includes('research') || lower.includes('stat')) {
+      return {
+        text: `Real talk ${firstName}: 75% of youth UPI spends are under ₹2,000, and 70-75% admit digital taps make it easier to overspend because there is less pain of paying.`,
+        tag: 'Research',
+        kind: 'tip',
+      }
+    }
     if (lower.includes('bnpl') || lower.includes('borrow') || lower.includes('emi') || lower.includes('pay later')) {
       const h = LLA_HABIT_TIPS[0]
       return { text: `${firstName}, ${h.title.toLowerCase()}. ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }

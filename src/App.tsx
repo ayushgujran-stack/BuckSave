@@ -3,6 +3,7 @@ import { CalendarCheck2, Flame, Home, MessageSquare, Receipt } from 'lucide-reac
 import { DashboardHome } from './components/DashboardHome'
 import { Onboarding } from './components/Onboarding'
 import { ProfileMenu } from './components/ProfileMenu'
+import UserCursor from './components/originkit/ui/usercursor-custom-style'
 import { formatINR } from './data/presets'
 import { useBuckSaveStore } from './store/useBuckSaveStore'
 import type { TabId } from './types'
@@ -77,9 +78,11 @@ export function App() {
     100,
     Math.round((activeProfile.savedTotal / Math.max(1, activeProfile.goalTarget)) * 100),
   )
+  const firstName = activeProfile.name.trim().split(/\s+/)[0] || activeProfile.name
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row">
+      <UserCursor name={firstName} fullScreen desktopOnly />
       {/* Mobile Top Bar (< 768px) */}
       <header className="md:hidden sticky top-0 z-30 h-14 px-4 pt-[env(safe-area-inset-top)] bg-card/95 backdrop-blur-sm border-b border-hairline flex items-center justify-between gap-3">
         <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>

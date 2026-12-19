@@ -129,7 +129,7 @@ export function CoachView({
   }
 
   return (
-    <div className="fixed inset-0 z-40 h-dvh bg-canvas flex flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] gap-3 md:static md:z-auto md:h-[calc(100dvh-5rem)] md:p-0 md:gap-4 md:animate-rise min-h-0">
+    <div className="fixed inset-x-0 top-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 bg-canvas flex flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 gap-3 md:static md:z-auto md:h-[calc(100dvh-5rem)] md:p-0 md:gap-4 md:animate-rise min-h-0">
       {/* Header */}
       <div className="flex items-center md:items-end justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
