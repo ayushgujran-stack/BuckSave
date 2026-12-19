@@ -295,7 +295,8 @@
 ### 20:30 — Milestone Confetti Celebrations & 100% Victory Note (`src/components/MilestoneCelebration.tsx`, `src/App.tsx`)
 - **25% / 50% / 75% / 100% triggers:** Automatically detects upward threshold crossings during the session (no popup spam on reload or profile switch) and launches a portal-mounted 60fps HTML5 `<canvas>` confetti engine (respecting `prefers-reduced-motion`).
 - **Escalating celebration:** 25% emerald single burst, 50% teal/blue dual wave, 75% violet/gold dual wave, and **100% multi-wave fireworks shower** with a bigger gradient hero card.
-- **One-sentence Victory Note (100%):** Summarizes the user's real journey in one natural Gen Z sentence combining their biggest save/skip win, streak, and the biggest leak or spend category they navigated, plus `Best move` / `Survived` micro-cards.
+- **One-sentence Victory Note (100%):** Summarizes the user's real journey in one natural Gen Z sentence combining their biggest save/skip win, streak, and the biggest leak or spend category they navigated.
+- **Minimal monochrome redesign (`20:40`):** Removed rainbow gradients, heavy card box, and stat micro-cards. Strictly black/charcoal/white + BuckSave green (`#4CC38A`) confetti and floating bold text. Backdrop blurs in smoothly first (`350ms`), then confetti bursts and the percentage + minimal text fade up (clean fade-out on dismiss).
 
 ### 20:33 — Gate BuckSave Wrapped Until After Week 1 (`src/data/presets.ts`, `DashboardHome.tsx`, `WeeklyView.tsx`)
 - **Root cause:** `showReminderBanner` only checked `lastCheckInWeek` and `dismissedWeek`, so brand-new users saw **"BuckSave Wrapped is ready"** on Day 1.
