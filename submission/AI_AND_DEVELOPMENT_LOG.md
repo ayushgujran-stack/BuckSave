@@ -268,6 +268,14 @@
   - **Fix:** Dedicated mic exclusively to `SpeechRecognition` on mobile (`continuous = false` with smart pause/restart and orb pulse driven by speech events); kept desktop Web Audio RMS waveform intact.
   - **Zero-dead-end UX:** Added explicit error messaging (`mic blocked`, `mic busy`, `speech unavailable`), tap-orb-to-retry/resume, and a built-in **Keyboard / Type instead** fallback input inside the overlay so users can always send input on every browser (including in-app WebViews).
 
+### 19:28 — Full-Screen Mobile Coach & Contextual `ThinkingPill` Integration
+- **Full-screen mobile Coach (`src/components/CoachView.tsx`, `src/App.tsx`):** Switched mobile Coach (`< 768px`) to `fixed inset-0 z-40 h-dvh` with safe-area padding and a compact **Back (`←`)** button returning to `Home`, giving 100% of the mobile screen to the chat stream and composer while keeping desktop sidebar layout unchanged.
+- **Liquid Aurora `ThinkingPill` (`src/components/ui/thinking-pill.tsx`):** Integrated Louis Studios' WebGL frosted-glass aurora pill (with CSS fallback and `prefers-reduced-motion` support, zero extra dependencies) and wired it contextually into `CoachView.tsx`:
+  - Save messages → **`Stacking`** (emerald/lime, `speed={1.2}`)
+  - Trade-off / math questions → **`Doing math`** (cool blue/cyan, `speed={1.4}`)
+  - Spend / leak logging → **`Logging`** (warm coral/amber, `speed={1.0}`)
+  - General chat / tips → **`Cooking`** (default aurora sweep, `speed={1.0}`)
+
 ### 12:59 — Expenses Cleanup & Streak Indicator
 - **Removed Hairline `ledger-riffle` category cards (`src/components/ExpensesView.tsx`):** Deleted the decorative isometric category-card panel and expanded the Recharts **Spend split** bar chart to full width for cleaner, faster scanning.
 - **Streak badge (`src/components/DashboardHome.tsx`):** Added the fire emoji (`🔥`) directly beside the streak counter and running emoji (`🏃`) beside weekly pace per team request.

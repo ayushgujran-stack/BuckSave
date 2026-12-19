@@ -214,6 +214,7 @@ export function App() {
                 profile={activeProfile}
                 onAddTransactions={addTransactions}
                 onAppendMessagesToProfile={appendMessagesToProfile}
+                onBack={() => setTab('home')}
               />
             )}
           </Suspense>

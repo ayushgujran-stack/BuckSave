@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowUp, MessageSquare, Mic } from 'lucide-react'
+import { ArrowLeft, ArrowUp, MessageSquare, Mic } from 'lucide-react'
 import { computeConsecutiveStreak } from '../data/presets'
 import { parseMessageEntries, requestCoachReply } from '../lib/coachEngine'
 import type { ChatMessage, Transaction, UserProfile } from '../types'
 import { VoiceOverlay } from './VoiceOverlay'
+import { ThinkingPill } from './ui/thinking-pill'
 
 interface Props {
   profile: UserProfile
@@ -12,6 +13,29 @@ interface Props {
     profileId: string,
     msgs: Omit<ChatMessage, 'id' | 'timestamp'>[],
   ) => void
+  onBack?: () => void
+}
+
+interface PillMood {
+  label: string
+  speed: number
+  colors?: string[]
+}
+
+const COOL_COLORS = ['#0b5f8a', '#139fb8', '#2f7cf2', '#5a4cf0', '#3b1fa8']
+const WARM_COLORS = ['#b8401a', '#d9792a', '#e0a640', '#d2507a', '#8a1f6e']
+const SAVE_COLORS = ['#065f46', '#10b981', '#4cc38a', '#84cc16', '#0ea5e9']
+
+function getThinkingMood(text: string, hasEntries: boolean, allSaves: boolean): PillMood {
+  const lower = text.toLowerCase()
+  if (allSaves) return { label: 'Stacking', speed: 1.2, colors: SAVE_COLORS }
+  if (/\b(vs|versus|or|which one|compare|choose|better|per day|per month)\b/i.test(lower)) {
+    return { label: 'Doing math', speed: 1.4, colors: COOL_COLORS }
+  }
+  if (hasEntries || /\b(leak|spent|paid|bought)\b/i.test(lower)) {
+    return { label: 'Logging', speed: 1.0, colors: WARM_COLORS }
+  }
+  return { label: 'Cooking', speed: 1.0 }
 }
 
 const QUICK_PROMPTS = [
@@ -25,28 +49,32 @@ export function CoachView({
   profile,
   onAddTransactions,
   onAppendMessagesToProfile,
+  onBack,
 }: Props) {
   const firstName = profile.name.split(' ')[0] || 'friend'
   const [input, setInput] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [pillMood, setPillMood] = useState<PillMood>({ label: 'Cooking', speed: 1.0 })
   const [voiceOpen, setVoiceOpen] = useState(false)
   const sendingRef = useRef(false)
   const listEndRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [profile.messages.length, profile.id])
+  }, [profile.messages.length, profile.id, isSending])
 
   const sendMessage = async (rawText: string) => {
     const trimmed = rawText.trim()
     if (!trimmed || sendingRef.current) return
 
     sendingRef.current = true
+    const entries = parseMessageEntries(trimmed)
+    const allSaves = entries.length > 0 && entries.every((e) => e.type === 'save')
+    setPillMood(getThinkingMood(trimmed, entries.length > 0, allSaves))
     setIsSending(true)
     setInput('')
 
     const targetProfileId = profile.id
-    const entries = parseMessageEntries(trimmed)
 
     const saveDelta = entries
       .filter((e) => e.type === 'save')
@@ -101,29 +129,41 @@ export function CoachView({
   }
 
   return (
-    <div className="space-y-4 animate-rise flex flex-col h-[calc(100dvh-11rem)] md:h-[calc(100dvh-5rem)] min-h-0">
+    <div className="fixed inset-0 z-40 h-dvh bg-canvas flex flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] gap-3 md:static md:z-auto md:h-[calc(100dvh-5rem)] md:p-0 md:gap-4 md:animate-rise min-h-0">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="font-mono text-xs text-ink-muted">Coach</p>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink">
-            Yo {firstName}, talk money
-          </h1>
+      <div className="flex items-center md:items-end justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back to Home"
+              className="md:hidden btn-press h-10 w-10 rounded-xl bg-raised border border-hairline text-ink flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+            </button>
+          )}
+          <div className="min-w-0 space-y-0.5">
+            <p className="hidden md:block font-mono text-xs text-ink-muted">Coach</p>
+            <h1 className="text-lg sm:text-2xl md:text-3xl font-semibold tracking-[-0.025em] text-ink truncate">
+              Yo {firstName}, talk money
+            </h1>
+          </div>
         </div>
-        <span className="text-xs font-mono text-ink-muted">
+        <span className="hidden md:inline text-xs font-mono text-ink-muted shrink-0">
           Drop spends or ask for swaps
         </span>
       </div>
 
       {/* Quick Prompt Chips */}
-      <div className="flex flex-wrap gap-1.5 sm:gap-2">
+      <div className="flex overflow-x-auto no-scrollbar md:flex-wrap gap-1.5 sm:gap-2 shrink-0">
         {QUICK_PROMPTS.map((chip) => (
           <button
             key={chip}
             type="button"
             disabled={isSending}
             onClick={() => void sendMessage(chip)}
-            className="btn-press h-8 px-3 rounded-lg bg-card border border-hairline hover:border-hairline-strong text-xs font-medium text-ink-secondary hover:text-ink disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            className="btn-press h-8 px-3 rounded-lg bg-card border border-hairline hover:border-hairline-strong text-xs font-medium text-ink-secondary hover:text-ink disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
           >
             {chip}
           </button>
@@ -163,10 +203,15 @@ export function CoachView({
           })}
 
           {isSending && (
-            <div className="flex justify-start">
-              <div className="rounded-2xl px-4 py-2.5 text-xs font-mono text-ink-muted bg-raised border border-hairline">
-                Cooking
-              </div>
+            <div className="flex justify-start py-1">
+              <ThinkingPill
+                label={pillMood.label}
+                speed={pillMood.speed}
+                colors={pillMood.colors}
+                width={176}
+                height={48}
+                active={isSending}
+              />
             </div>
           )}
 
