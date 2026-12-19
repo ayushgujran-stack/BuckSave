@@ -834,6 +834,11 @@ export async function requestCoachReply(
   const weekSpend = getRollingWeekSpend(profile.transactions)
   const topLeak = detectAllLeaks(profile)[0]
 
+  const recentReplies = profile.messages
+    .filter((m) => m.role === 'coach')
+    .slice(-3)
+    .map((m) => m.text)
+
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10000)
   try {
@@ -844,6 +849,7 @@ export async function requestCoachReply(
       body: JSON.stringify({
         message: rawInput,
         contextText: local.text,
+        recentReplies,
         parsedEntries: entries,
         profile: {
           name: profile.name,

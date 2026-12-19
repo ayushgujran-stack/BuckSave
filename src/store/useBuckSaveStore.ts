@@ -52,10 +52,15 @@ function makeDefaultProfile(input: CreateProfileInput): UserProfile {
     ? 6870
     : 0
 
+  const welcomeLines = [
+    `Hey ${firstName}. Tell me what you spent, skipped, or want to save for — I got you.`,
+    `What's the move today, ${firstName}? Drop a spend like "140 cold coffee" or "saved 2k".`,
+    `${firstName}, ready when you are. Log a spend, ask if something's worth it, or talk goals.`,
+  ]
   const welcomeMsg: ChatMessage = {
     id: makeId('m'),
     role: 'coach',
-    text: `Yo ${firstName}. Drop what you spent like "140 cold coffee" or "saved 200".`,
+    text: welcomeLines[Math.floor(Math.random() * welcomeLines.length)],
     tag: 'Ready',
     kind: 'tip',
     timestamp: new Date().toISOString(),

@@ -324,6 +324,9 @@
 - Added shared `parseINRInput()` in `src/data/presets.ts` supporting normal numbers (`5000`, `5,000`) and Gen Z shorthand (`20k`, `2.5k`, `1.5L`, `2 lac`, `1 lakh`, `1.2cr`).
 - Updated `parseMessageEntries()` in `src/lib/coachEngine.ts` so AI Coach parses `"spent 20k on phone"` as `₹20,000` (not `₹20`) and `"saved 2.5k"` as `₹2,500`.
 - Upgraded all 7 money inputs across `Onboarding.tsx`, `DashboardHome.tsx`, `ExpensesView.tsx`, `WeeklyView.tsx`, and `SubscriptionsPanel.tsx` from `type="number"` to `type="text"` backed by `parseINRInput()`.
+
+### 00:08 — Anti-Repetition & Varied AI Coach Openers (`api/coach.ts`, `vite.config.ts`, `coachEngine.ts`, `useBuckSaveStore.ts`)
+- Passed the last 3 Coach replies (`recentReplies`) to Gemini with explicit anti-repetition guidance (never start every turn with `"Real talk"`, `"Yo"`, or `"Logged"`), raised temperature `0.72 → 0.92`, and varied the initial profile welcome message across 3 natural openers.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator
