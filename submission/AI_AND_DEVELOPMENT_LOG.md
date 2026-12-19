@@ -314,6 +314,11 @@
 - **Saved summary intent (`src/lib/coachEngine.ts`):** Added offline Coach intent for `"how much have I saved"` / `"total saved"` / `"my savings"`.
 - **UI/UX clutter trim (`DashboardHome.tsx`, `ExpensesView.tsx`, `WeeklyView.tsx`, `LeaksView.tsx`, `SubscriptionsPanel.tsx`):** Removed redundant `No cap, instant` subtitle, tightened vertical spacing in the Home hero card, trimmed verbose empty states/placeholders, and updated outdated Weekly reminder copy to reflect the day-7 Wrapped unlock.
 - **Full verification:** `oxlint` (`0` warnings, `0` errors), `tsc --noEmit` (`0` errors), `vite build` (`437ms`), `0_FORBIDDEN` brand hygiene, `0_SECRETS`, and `ALL_AUDIT_TESTS_PASSED`. Feature freeze complete; ready for PDF & 60–90s pitch video.
+
+### 23:47 — Weekly Net Vault Hairline Upgrade (`hairlineFigures.ts`, `HairlineFigure.tsx`, `DashboardHome.tsx`)
+- Switched the 12 isometric Hairline pillars on **Home** from `savedTotal / goalTarget` to **`Net this week` vs `weeklySaveTarget`** (evenly divided across all 12 blocks, e.g., ₹850/wk → `71, 142, … 850`).
+- Added crisp mono threshold numbers hovering above every block that glide up dynamically as each block rises (accent green/white when reached, muted grey when locked).
+- Renamed the top-left label to **`Weekly net vault`**, updated rest readout to **`₹{net} · {hit}/12`**, and hover readout to **`₹{threshold} · hit`** or **`₹{threshold} · left`**.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

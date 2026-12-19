@@ -22,6 +22,8 @@ export type HairlineFigureProps =
   | (HairlineFigureBaseProps & {
       figure: 'savings-pillars'
       progressRatio: number
+      currentValue?: number
+      targetValue?: number
       totalPillars?: number
       onSelectStep?: (stepIndex: number) => void
     })
@@ -66,6 +68,8 @@ export function HairlineFigure(props: HairlineFigureProps) {
         { stage, svg, read },
         {
           progressRatio: current.progressRatio,
+          currentValue: current.currentValue,
+          targetValue: current.targetValue,
           totalPillars: current.totalPillars,
           onSelectStep: current.onSelectStep,
           autoTour: current.autoTour,
@@ -94,6 +98,8 @@ export function HairlineFigure(props: HairlineFigureProps) {
   }, [figure, autoTour, totalPillars])
 
   const progressRatio = props.figure === 'savings-pillars' ? props.progressRatio : undefined
+  const currentValue = props.figure === 'savings-pillars' ? props.currentValue : undefined
+  const targetValue = props.figure === 'savings-pillars' ? props.targetValue : undefined
   const onSelectStep = props.figure === 'savings-pillars' ? props.onSelectStep : undefined
   const activeCategoryIndex =
     props.figure === 'ledger-riffle' ? props.activeCategoryIndex : undefined
@@ -105,6 +111,8 @@ export function HairlineFigure(props: HairlineFigureProps) {
     if (figure === 'savings-pillars' && progressRatio !== undefined) {
       ;(h as FigureHandle<SavingsPillarsProps>).update?.({
         progressRatio,
+        currentValue,
+        targetValue,
         totalPillars,
         onSelectStep,
         autoTour,
@@ -119,6 +127,8 @@ export function HairlineFigure(props: HairlineFigureProps) {
   }, [
     figure,
     progressRatio,
+    currentValue,
+    targetValue,
     totalPillars,
     onSelectStep,
     activeCategoryIndex,

@@ -50,6 +50,8 @@ export interface FigureHandle<TProps> {
 
 export interface SavingsPillarsProps {
   progressRatio: number
+  currentValue?: number
+  targetValue?: number
   totalPillars?: number
   onSelectStep?: (stepIndex: number) => void
   autoTour?: boolean
@@ -78,12 +80,27 @@ interface PillarNode {
   cy: number
   restZ: number
   filled: boolean
+  threshold: number
   ring: RingSample[]
   inner: RingSample[]
   sp: SpringState
   el: SolidGroup
   dot: SVGEllipseElement
+  numEl: SVGTextElement
   drawn: number
+}
+
+const formatCompactThreshold = (val: number): string => {
+  if (val >= 10000) {
+    const k = val / 1000
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}k`
+  }
+  return String(Math.round(val))
+}
+
+const formatRupeeShort = (val: number): string => {
+  const abs = Math.round(Math.abs(val)).toLocaleString('en-IN')
+  return val < 0 ? `-₹${abs}` : `₹${abs}`
 }
 
 export function mountSavingsPillars(
@@ -102,19 +119,19 @@ export function mountSavingsPillars(
   const EXTX = cols * CELL
   const EXTY = rows * CELL
   const PB = 7
-  const HMAX = 58
+  const HMAX = 64
   const LIFT = 12
 
-  const C = Cam(45, 0.5, 1.84)
+  const C = Cam(45, 0.5, 1.82)
   const fitPts: Point3D[] = [
     [-8, -8, -PB],
     [EXTX + 8, -8, -PB],
     [-8, EXTY + 8, -PB],
     [EXTX + 8, EXTY + 8, -PB],
-    [0, 0, HMAX],
-    [EXTX, EXTY, HMAX],
+    [0, 0, HMAX + 8],
+    [EXTX, EXTY, HMAX + 8],
   ]
-  fit(C, fitPts, 200, 166)
+  fit(C, fitPts, 200, 174)
   const P = proj(C)
   const front = facing(C)
 
@@ -154,14 +171,31 @@ export function mountSavingsPillars(
     g,
   )
 
-  const computeFilledCount = (ratio: number): number =>
-    clamp(Math.round(clamp(ratio, 0, 1) * count), 0, count)
+  const useThresholds =
+    typeof props.targetValue === 'number' && props.targetValue > 0 && typeof props.currentValue === 'number'
+
+  const getThreshold = (stepIndex: number): number => {
+    const target = Math.max(100, props.targetValue ?? 1200)
+    return Math.round(((stepIndex + 1) / count) * target)
+  }
+
+  const computeFilledCount = (ratio: number, currentVal?: number, targetVal?: number): number => {
+    if (typeof targetVal === 'number' && targetVal > 0 && typeof currentVal === 'number') {
+      if (currentVal <= 0) return 0
+      let reached = 0
+      for (let i = 0; i < count; i++) {
+        if (currentVal >= Math.round(((i + 1) / count) * targetVal)) reached += 1
+      }
+      return clamp(reached, 0, count)
+    }
+    return clamp(Math.round(clamp(ratio, 0, 1) * count), 0, count)
+  }
 
   const computeRestZ = (stepIndex: number, filled: boolean): number =>
     filled ? 24 + stepIndex * 2.1 : 6.5 + stepIndex * 0.72
 
-  let filledCount = computeFilledCount(props.progressRatio)
-  let frontierIndex = Math.max(0, filledCount - 1)
+  let filledCount = computeFilledCount(props.progressRatio, props.currentValue, props.targetValue)
+  let frontierIndex = filledCount > 0 ? filledCount - 1 : -1
 
   const cells: Array<{ index: number; i: number; j: number }> = []
   for (let idx = 0; idx < count; idx++) {
@@ -172,16 +206,34 @@ export function mountSavingsPillars(
   // Strictly back-to-front paint order by ascending (i + j)
   cells.sort((a, b) => a.i + a.j - (b.i + b.j) || a.i - b.i)
 
+  const labelLayer = mk('g', { 'pointer-events': 'none' }, g)
+
   const pillars: PillarNode[] = cells.map(({ index, i, j }) => {
     const cx = (i + 0.5) * CELL
     const cy = (j + 0.5) * CELL
     const x0 = cx - FOOT / 2
     const y0 = cy - FOOT / 2
     const [ring, inner] = rings(x0, y0, x0 + FOOT, y0 + FOOT, 3.4, 1.05)
+    const threshold = getThreshold(index)
     const filled = index < filledCount
     const restZ = computeRestZ(index, filled)
     const el = solid(g)
     const dot = flatDot(el.g, C, 1.35, 'dot off')
+    const numEl = mk(
+      'text',
+      {
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+        'font-family': '"JetBrains Mono", ui-monospace, monospace',
+        'font-size': '6.4',
+        'font-weight': '600',
+        'letter-spacing': '-0.02em',
+        fill: '#71717a',
+      },
+      labelLayer,
+    )
+    numEl.textContent = formatCompactThreshold(threshold)
+    // Keep numbers layered cleanly above all solid geometry
     return {
       index,
       i,
@@ -190,26 +242,42 @@ export function mountSavingsPillars(
       cy,
       restZ,
       filled,
+      threshold,
       ring,
       inner,
       sp: spring(restZ, { eps: 0.04 }),
       el,
       dot,
+      numEl,
       drawn: NaN,
     }
   })
+  // Ensure label layer renders on top of all pillars
+  g.appendChild(labelLayer)
 
   const byIndex = new Map<number, PillarNode>()
   for (const p of pillars) byIndex.set(p.index, p)
 
   let activeIndex = -1
 
+  function formatRestReadout(): string {
+    if (useThresholds && typeof props.currentValue === 'number') {
+      return `${formatRupeeShort(props.currentValue)} · ${filledCount}/${count}`
+    }
+    return 'rest'
+  }
+
   function updateHighlights(): void {
     const hiIdx = activeIndex >= 0 ? activeIndex : frontierIndex
     for (const p of pillars) {
-      const isHi = p.index === hiIdx
+      const isHi = hiIdx >= 0 && p.index === hiIdx
       p.el.sil.classList.toggle('hi', isHi)
       p.dot.setAttribute('class', isHi ? 'dot' : p.filled ? 'dot m' : 'dot off')
+      p.numEl.setAttribute(
+        'fill',
+        isHi ? '#ffffff' : p.filled ? 'var(--color-accent, #4cc38a)' : '#62626c',
+      )
+      p.numEl.setAttribute('opacity', isHi || p.filled ? '1' : '0.82')
     }
   }
 
@@ -219,6 +287,9 @@ export function mountSavingsPillars(
     p.drawn = h
     put(p.el, prism(P, front, p.ring, p.inner, 0, h))
     place(p.dot, P(p.cx, p.cy, h))
+    const labelPt = P(p.cx, p.cy, h + 6.5)
+    p.numEl.setAttribute('x', labelPt[0].toFixed(1))
+    p.numEl.setAttribute('y', labelPt[1].toFixed(1))
   }
 
   function retarget(): void {
@@ -232,7 +303,11 @@ export function mountSavingsPillars(
       p.sp.t = clamp(p.restZ + LIFT * falloff(dist), 4, HMAX)
     }
     updateHighlights()
-    read(activeIndex >= 0 ? `step ${String(activeIndex + 1).padStart(2, '0')}` : 'rest')
+    if (active) {
+      read(`${formatRupeeShort(active.threshold)} · ${active.filled ? 'hit' : 'left'}`)
+    } else {
+      read(formatRestReadout())
+    }
   }
 
   // Stepped-height hit test (Rule 01): unproj onto each pillar's own rest-top plane
@@ -265,7 +340,7 @@ export function mountSavingsPillars(
   bag.add(board.unregister)
 
   updateHighlights()
-  read('rest')
+  read(formatRestReadout())
 
   bag.add(
     pointer(stage, {
@@ -316,14 +391,20 @@ export function mountSavingsPillars(
   return {
     update: (nextProps) => {
       props = nextProps
-      const nextFilled = computeFilledCount(props.progressRatio)
-      const nextFrontier = Math.max(0, nextFilled - 1)
+      const nextFilled = computeFilledCount(props.progressRatio, props.currentValue, props.targetValue)
+      const nextFrontier = nextFilled > 0 ? nextFilled - 1 : -1
       let changed = nextFilled !== filledCount || nextFrontier !== frontierIndex
       filledCount = nextFilled
       frontierIndex = nextFrontier
       for (const p of pillars) {
+        const nowThreshold = getThreshold(p.index)
         const nowFilled = p.index < filledCount
         const nowRestZ = computeRestZ(p.index, nowFilled)
+        if (p.threshold !== nowThreshold) {
+          p.threshold = nowThreshold
+          p.numEl.textContent = formatCompactThreshold(nowThreshold)
+          changed = true
+        }
         if (p.filled !== nowFilled || p.restZ !== nowRestZ) {
           p.filled = nowFilled
           p.restZ = nowRestZ
@@ -333,6 +414,8 @@ export function mountSavingsPillars(
       if (changed) {
         retarget()
         board.wake()
+      } else if (activeIndex < 0) {
+        read(formatRestReadout())
       }
     },
     destroy: () => {

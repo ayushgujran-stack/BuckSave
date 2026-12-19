@@ -44,7 +44,6 @@ export function DashboardHome({
     profile.savedTotal,
     profile.weeklySaveTarget,
   )
-  const progressRatio = profile.goalTarget > 0 ? Math.min(1, profile.savedTotal / profile.goalTarget) : 0
   const leaks = detectAllLeaks(profile)
 
   // Rolling 7-day cashflow (keeps savedTotal vault protected while showing real net impact)
@@ -61,6 +60,10 @@ export function DashboardHome({
     }
   }
   const netThisWeek = savedThisWeek - spentThisWeek
+  const netRatio =
+    profile.weeklySaveTarget > 0
+      ? Math.max(0, Math.min(1, netThisWeek / profile.weeklySaveTarget))
+      : 0
 
   const [customAmount, setCustomAmount] = useState('')
   const [customNote, setCustomNote] = useState('')
@@ -349,8 +352,10 @@ export function DashboardHome({
           <div className="pt-2 border-t border-hairline">
             <HairlineFigure
               figure="savings-pillars"
-              progressRatio={progressRatio}
-              label="Milestone vault"
+              progressRatio={netRatio}
+              currentValue={netThisWeek}
+              targetValue={profile.weeklySaveTarget}
+              label="Weekly net vault"
               autoTour={false}
             />
           </div>
