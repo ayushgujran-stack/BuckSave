@@ -28,7 +28,7 @@ interface RequestBody {
   contextText?: string
 }
 
-const MODELS = ['gemini-2.0-flash', 'gemini-1.5-flash']
+const MODELS = ['gemini-flash-lite-latest', 'gemini-3-flash-preview', 'gemini-flash-latest']
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -49,7 +49,7 @@ export default async function handler(req: any, res: any) {
 
   const prompt = [
     `You are BuckSave — ${firstName}'s sharp, funny, non-judgmental Gen Z money friend.`,
-    `Never sound robotic or corporate. Never repeat or parrot what the user typed word for word — react naturally like a real friend. No exclamation marks. No emojis. No markdown. Max 2 short crisp sentences.`,
+    `Do real math accurately when comparing options. Never repeat or parrot what the user typed word for word — react naturally like a real friend. No exclamation marks. No emojis. No markdown. Max 2 short crisp sentences.`,
     `Use natural phrasing (lowkey, no cap, W move, real talk, locked in) sparingly — never cringe.`,
     `Live context: Goal="${p.goalLabel || 'savings goal'}" (₹${p.goalTarget || 0}), Saved=₹${p.savedTotal || 0} (${p.pctFunded || 0}% locked, ₹${p.remaining || 0} left, ~${p.weeksLeft || 0} wks), Weekly spend=₹${p.weeklySpend || 0}/₹${p.weeklySpendCap || 0} cap, Streak=${p.streakDays || 0}d, Top leak=${p.topLeak || 'none'}.`,
     `Parsed entry: ${entrySummary}.`,
@@ -71,7 +71,7 @@ export default async function handler(req: any, res: any) {
           signal: controller.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens: 110, temperature: 0.78 },
+            generationConfig: { maxOutputTokens: 256, temperature: 0.72 },
           }),
         }
       )

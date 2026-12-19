@@ -71,31 +71,128 @@ export function detectCategory(text: string): ExpenseCategory {
   return 'Fun'
 }
 
+const WORD_NUMS: Record<string, string> = {
+  one: '1',
+  two: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+  eight: '8',
+  nine: '9',
+  ten: '10',
+  twelve: '12',
+}
+
+function normalizeWordNumbers(text: string): string {
+  return text.replace(
+    /\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/gi,
+    (m) => WORD_NUMS[m.toLowerCase()] || m
+  )
+}
+
+function isComparisonOrHypothetical(text: string): boolean {
+  const lower = text.toLowerCase().trim()
+  if (lower.endsWith('?')) return true
+  if (
+    /^(how|what|why|when|where|who|can|should|could|would|do|does|did|is|are|will|tell|show|give|help|explain|compare)\b/i.test(
+      lower
+    )
+  ) {
+    return true
+  }
+  return /\b(which one|should i|would it|could i|is it better|better to|worth buying|worth it|what if|if i had to|if i buy|if i spend|if i get|if i take|choose between|decide between|vs\.?|versus|compare|or should|or i have to|or spending|per day|every day for)\b/i.test(
+    lower
+  )
+}
+
+function parseTradeoffComparison(rawInput: string, firstName: string, goalLabel: string): string | null {
+  const text = normalizeWordNumbers(rawInput).replace(/(\d),(\d{3})/g, '$1$2').replace(/(\d),(\d{2})/g, '$1$2')
+  const lower = text.toLowerCase()
+
+  const looksLikeChoice = /\b(or|vs\.?|versus|which one|choose|better|compare)\b/i.test(lower)
+  if (!looksLikeChoice) return null
+
+  // Extract recurring rate like "10 per day", "10/day", "500 a month", "200 per week"
+  const rateMatch = lower.match(
+    /(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:rs\.?|rupees|inr|bucks)?\s*(?:per|a|every|\/)\s*(day|daily|week|wk|month|mo|year|yr)\b/i
+  )
+  // Extract duration like "4 years", "6 months", "20 weeks"
+  const durMatch = lower.match(/(\d+(?:\.\d+)?)\s*(years?|yrs?|months?|mos?|weeks?|wks?|days?)\b/i)
+
+  // Extract all plain amounts >= 50 (ignoring the duration number & rate number)
+  const rateNum = rateMatch ? Number(rateMatch[1]) : null
+  const durNum = durMatch ? Number(durMatch[1]) : null
+  const allNums = Array.from(text.matchAll(/(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)(?:\s*(k|l|lakh|lakhs))?\b/gi))
+    .map((m) => {
+      const base = Number(m[1])
+      const unit = m[2]?.toLowerCase()
+      const mult = unit === 'k' ? 1000 : unit && unit.startsWith('l') ? 100000 : 1
+      return Math.round(base * mult)
+    })
+    .filter((n) => Number.isFinite(n) && n > 0)
+
+  const lumpSum = allNums.find((n) => n >= 100 && n !== rateNum && n !== durNum)
+
+  if (lumpSum && rateMatch && durMatch) {
+    const rate = Number(rateMatch[1])
+    const unit = rateMatch[2].toLowerCase()
+    const durValue = Number(durMatch[1])
+    const durUnit = durMatch[2].toLowerCase()
+
+    // Convert duration to years
+    let years = durValue
+    if (durUnit.startsWith('mo')) years = durValue / 12
+    else if (durUnit.startsWith('wk') || durUnit.startsWith('week')) years = durValue / 52
+    else if (durUnit.startsWith('day')) years = durValue / 365
+
+    // Annualize rate
+    let yearlyRate = rate
+    if (unit.startsWith('day') || unit === 'daily') yearlyRate = rate * 365
+    else if (unit.startsWith('w')) yearlyRate = rate * 52
+    else if (unit.startsWith('m')) yearlyRate = rate * 12
+
+    const recurringTotal = Math.round(yearlyRate * years)
+    const diff = Math.abs(lumpSum - recurringTotal)
+    const durLabel = `${durValue} ${durValue === 1 ? 'yr' : 'yrs'}`
+    const rateLabel = `${formatINR(rate)}/${unit.startsWith('day') || unit === 'daily' ? 'day' : unit.startsWith('w') ? 'wk' : unit.startsWith('m') ? 'mo' : 'yr'}`
+
+    if (recurringTotal < lumpSum) {
+      return `Math check, ${firstName}: ${rateLabel} for ${durLabel} totals ${formatINR(recurringTotal)} vs ${formatINR(lumpSum)} today. Paying over time saves ${formatINR(diff)} — keeps more cash for ${goalLabel} unless convenience or resale wins.`
+    }
+    if (lumpSum < recurringTotal) {
+      return `Math check, ${firstName}: ${formatINR(lumpSum)} today beats ${rateLabel} for ${durLabel} (${formatINR(recurringTotal)}) by ${formatINR(diff)}. If it lasts, the upfront buy saves more long-term.`
+    }
+    return `Dead tie, ${firstName}: ${formatINR(lumpSum)} today equals ${rateLabel} for ${durLabel} (${formatINR(recurringTotal)}). Pick based on flexibility and keeping cash free for ${goalLabel}.`
+  }
+
+  return null
+}
+
 export function parseMessageEntries(input: string): ParsedEntry[] {
   const trimmed = input.trim()
   const lowerAll = trimmed.toLowerCase()
 
-  // Don't treat conversational questions or pure tip/time requests as expenses
-  const isQuestion =
-    trimmed.endsWith('?') ||
-    /^(how|what|why|when|where|who|can|should|could|would|do|does|did|is|are|will|tell|show|give|help|explain)\b/i.test(
-      lowerAll
-    )
-  const hasExplicitMoneyAction =
-    /\b(spent|paid|bought|purchased|wasted|waste|leaked|leak|saved|save|banked|stashed|skipped|logged|log|cost|got|recurring)\b/i.test(
-      lowerAll
-    ) || /(?:₹|\brs\.?|\binr\b|\bbucks\b)/i.test(lowerAll)
-
-  if (isQuestion && !hasExplicitMoneyAction) return []
+  // Never log hypotheticals, comparisons, or conversational questions as expenses
+  if (isComparisonOrHypothetical(trimmed)) return []
 
   // Skip bare greetings / small talk
   if (/^(hi|hey|hello|yo|sup|heyy|hii|thanks|thank you|thx|ok|okay|cool|nice|gm|gn|bye)\b[.!]*$/i.test(lowerAll)) {
     return []
   }
 
-  const parts = trimmed
+  // Long sentences (> 10 words) without explicit logging verb are chat, not quick logs
+  const hasStrictLogVerb = /\b(spent|paid|bought|purchased|saved|save|banked|stashed|skipped|logged|log|wasted|leaked)\b/i.test(
+    lowerAll
+  )
+  if (trimmed.split(/\s+/).length > 10 && !hasStrictLogVerb) return []
+
+  // Protect digit commas like "17,000" or "1,20,000" before splitting multi-item messages
+  const protectedInput = trimmed.replace(/(\d),(?=\d)/g, '$1__COMMA__')
+  const parts = protectedInput
     .split(/\s*(?:,|&|\band\b|\+)\s*/i)
-    .map((p) => p.trim())
+    .map((p) => p.replace(/__COMMA__/g, ',').trim())
     .filter(Boolean)
 
   const entries: ParsedEntry[] = []
@@ -325,6 +422,12 @@ export function buildCoachReply(
   if (entries.length === 0) {
     const lower = rawInput.toLowerCase().trim()
     const capLeft = Math.max(0, profile.weeklySpendCap - weekSpend)
+
+    // Real math trade-off / comparison questions ("17,000 today vs 10/day for 4 years")
+    const tradeoff = parseTradeoffComparison(rawInput, firstName, profile.goalLabel)
+    if (tradeoff) {
+      return { text: tradeoff, tag: 'Math check', kind: 'tip' }
+    }
 
     // Greetings
     if (/^(hi|hey|hello|yo|sup|heyy|hii|gm|gn|whats\s?up|what's\s?up)\b/i.test(lower)) {
@@ -577,7 +680,7 @@ export async function requestCoachReply(
   const topLeak = detectAllLeaks(profile)[0]
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 6000)
+  const timer = setTimeout(() => controller.abort(), 10000)
   try {
     const res = await fetch('/api/coach', {
       method: 'POST',

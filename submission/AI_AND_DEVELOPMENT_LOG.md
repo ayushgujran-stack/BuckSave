@@ -206,6 +206,26 @@
   - Normalized leak keys (punctuation/whitespace) and tracked live `skippedCount` per leak from `"Skipped {title}"` save entries.
   - Wired `detectAllLeaks(profile)` everywhere: **Home** top stats (`{N} leaks` clickable to Leaks), **Weekly** 3-card summary (`Active leaks` + weekly drain + `N skipped`), **Leaks** (`Skipped Nx` badge + total skipped), **Coach**, and **BuckSave Wrapped**.
 
+### 13:50 — Comparison / Trade-Off Fix & Comma-Number Protection
+- **Root causes found on real test prompt (`"buy a cycle 17,000 today or bus 10 per day for 4 years"`):**
+  1. `parseMessageEntries()` split on every comma, breaking `"17,000"` into `"17"` and `"000"`.
+  2. Hypothetical / comparison prompts not starting with a WH-word or ending with `?` bypassed the question guard and logged the whole sentence as a fake `₹17` expense.
+  3. `vite.config.ts` had a hardcoded mock stub returning `{ fallback: true }` even when `GEMINI_API_KEY` was configured in `.env.local` (note: `.env.local` currently has an empty `GEMINI_API_KEY=`).
+- **Fixes (`src/lib/coachEngine.ts`, `vite.config.ts`, `api/coach.ts`):**
+  - Protected digit commas (`17,000`, `1,20,000`) before splitting multi-item messages.
+  - Added `isComparisonOrHypothetical()` + long-sentence guard so decision/trade-off prompts **never** log fake expenses.
+  - Added `parseTradeoffComparison()` built-in math engine (handles word numbers like `"four years"`, `₹/day|week|month` vs lump sum) returning exact totals and difference offline (e.g. `₹10/day × 4 yrs = ₹14,600` vs `₹17,000` today → saves `₹2,400`).
+  - Upgraded `vite.config.ts` to read `GEMINI_API_KEY` via `loadEnv` strictly server-side during `dev`/`preview`, with clean HTTP `200` fallback when unset.
+
+### 13:58–14:01 — Live Localhost Gemini Activation & Consecutive-Day Streak Fix
+- **Live Gemini activated on `http://localhost:5173/`:**
+  - Discovered `gemini-2.5-flash` / `gemini-2.5-flash-lite` returned `HTTP 404` (deprecated for new Google AI Studio keys) and `gemini-flash-latest` exceeded the timeout.
+  - Updated model fallback chain in both `vite.config.ts` and `api/coach.ts` to **`['gemini-flash-lite-latest', 'gemini-3-flash-preview', 'gemini-flash-latest']`** with `maxOutputTokens: 256` and `10s` client timeout.
+  - Restarted Vite dev server so `.env.local` `GEMINI_API_KEY` loads strictly server-side; verified live `POST /api/coach` returned **`source: "gemini", model: "gemini-flash-lite-latest"`** (~859ms) answering the cycle-vs-bus math question accurately.
+- **Consecutive-day streak counter fixed (`src/data/presets.ts`, `src/store/useBuckSaveStore.ts`):**
+  - **Root cause:** New profiles started with `streakDays: 1` and `lastSaveDate: undefined`, so the very first save on Day 1 jumped `1 → 2`, and missed days never reset the streak.
+  - **Fix:** Added `computeConsecutiveStreak(transactions)` — derives streak strictly from unique local calendar days with `save`/`skip` entries (`0d` with zero saves, `1d` after saving once or multiple times on Day 1, increments only on consecutive days, automatically resets to `0d` after a missed day, recalculates cleanly on edit/delete/hydrate). Added consecutive daily demo saves so Arjun's demo profile shows a real consecutive streak.
+
 ### 12:59 — Expenses Cleanup & Streak Indicator
 - **Removed Hairline `ledger-riffle` category cards (`src/components/ExpensesView.tsx`):** Deleted the decorative isometric category-card panel and expanded the Recharts **Spend split** bar chart to full width for cleaner, faster scanning.
 - **Streak badge (`src/components/DashboardHome.tsx`):** Added the fire emoji (`🔥`) directly beside the streak counter and running emoji (`🏃`) beside weekly pace per team request.

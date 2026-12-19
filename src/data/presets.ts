@@ -123,12 +123,15 @@ export function makeDemoTransactions(): Transaction[] {
     { id: 't3', title: 'Skipped Swiggy', amount: 220, category: 'Savings', type: 'save', date: daysAgo(0) },
     { id: 't4', title: 'Late-night delivery', amount: 240, category: 'Delivery', type: 'spend', date: daysAgo(1), recurring: true },
     { id: 't5', title: 'Cold coffee', amount: 140, category: 'Food & Chai', type: 'spend', date: daysAgo(1), recurring: true },
+    { id: 't5s', title: 'Skipped auto', amount: 60, category: 'Savings', type: 'save', date: daysAgo(1) },
     { id: 't6', title: 'Auto to college', amount: 60, category: 'Commute', type: 'spend', date: daysAgo(2), recurring: true },
     { id: 't7', title: 'Spotify Premium', amount: 119, category: 'Subscriptions', type: 'spend', date: daysAgo(2), recurring: true },
     { id: 't8', title: 'Week stash', amount: 500, category: 'Savings', type: 'save', date: daysAgo(2) },
     { id: 't9', title: 'Chai & bun', amount: 55, category: 'Food & Chai', type: 'spend', date: daysAgo(3), recurring: true },
+    { id: 't9s', title: 'Round-up save', amount: 100, category: 'Savings', type: 'save', date: daysAgo(3) },
     { id: 't10', title: 'Late-night delivery', amount: 210, category: 'Delivery', type: 'spend', date: daysAgo(3), recurring: true },
     { id: 't11', title: 'Printouts & notes', amount: 90, category: 'Study', type: 'spend', date: daysAgo(4) },
+    { id: 't11s', title: 'Skipped snack', amount: 80, category: 'Savings', type: 'save', date: daysAgo(4) },
     { id: 't12', title: 'Cold coffee', amount: 140, category: 'Food & Chai', type: 'spend', date: daysAgo(4), recurring: true },
     { id: 't13', title: 'OTT Bundle', amount: 199, category: 'Subscriptions', type: 'spend', date: daysAgo(5), recurring: true },
     { id: 't14', title: 'Round-up save', amount: 150, category: 'Savings', type: 'save', date: daysAgo(5) },
@@ -211,6 +214,46 @@ export function getLocalDateKey(date: Date = new Date()): string {
   const m = String(date.getMonth() + 1).padStart(2, '0')
   const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
+}
+
+/**
+ * Consecutive calendar days with at least one save/skip transaction.
+ * - Starts at 0 when no saves exist.
+ * - Multiple saves on the same day count as 1 day (never double-counted).
+ * - Preserves an active streak if you saved yesterday even before today's save.
+ * - Automatically resets to 0 if a full day is missed.
+ */
+export function computeConsecutiveStreak(
+  transactions: Transaction[],
+  referenceDate: Date = new Date()
+): number {
+  const saveDays = new Set<string>()
+  for (const tx of transactions) {
+    if (tx.type !== 'save' || tx.amount <= 0) continue
+    const dt = new Date(tx.date)
+    if (!Number.isNaN(dt.getTime())) {
+      saveDays.add(getLocalDateKey(dt))
+    }
+  }
+  if (saveDays.size === 0) return 0
+
+  const cursor = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  )
+  const todayKey = getLocalDateKey(cursor)
+  if (!saveDays.has(todayKey)) {
+    cursor.setDate(cursor.getDate() - 1)
+    if (!saveDays.has(getLocalDateKey(cursor))) return 0
+  }
+
+  let streak = 0
+  while (saveDays.has(getLocalDateKey(cursor))) {
+    streak += 1
+    cursor.setDate(cursor.getDate() - 1)
+  }
+  return streak
 }
 
 export function getIsoWeekKey(date: Date = new Date()): string {

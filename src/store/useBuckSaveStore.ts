@@ -13,7 +13,12 @@ import type {
   UserProfile,
   WeeklyCheckIn,
 } from '../types'
-import { getLocalDateKey, makeDemoSubscriptions, makeDemoTransactions } from '../data/presets'
+import {
+  computeConsecutiveStreak,
+  getLocalDateKey,
+  makeDemoSubscriptions,
+  makeDemoTransactions,
+} from '../data/presets'
 
 const STORAGE_KEY = 'bucksave_profiles_v1'
 const ACTIVE_KEY = 'bucksave_active_id_v1'
@@ -67,7 +72,7 @@ function makeDefaultProfile(input: CreateProfileInput): UserProfile {
     weeklySaveTarget: input.weeklySaveTarget,
     weeklySpendCap: Math.max(800, Math.round(input.weeklyWasteEstimate * 1.4)),
     savedTotal,
-    streakDays: input.isDemo ? 9 : 1,
+    streakDays: computeConsecutiveStreak(transactions),
     transactions,
     messages: [welcomeMsg],
     reminders: {
@@ -281,7 +286,7 @@ function normalizeProfile(raw: unknown): UserProfile | null {
     weeklySaveTarget,
     weeklySpendCap,
     savedTotal: posNum(raw.savedTotal, 0, 0),
-    streakDays: Math.floor(posNum(raw.streakDays, 0, 0)),
+    streakDays: computeConsecutiveStreak(transactions),
     transactions,
     messages,
     reminders: normalizeReminders(raw.reminders),
@@ -384,16 +389,16 @@ export function useBuckSaveStore() {
       .filter((t) => t.type === 'save')
       .reduce((sum, t) => sum + t.amount, 0)
 
-    updateActive((p) => ({
-      ...p,
-      savedTotal: p.savedTotal + saveDelta,
-      streakDays:
-        saveDelta > 0 && p.lastSaveDate !== todayKey
-          ? Math.max(1, p.streakDays + 1)
-          : p.streakDays,
-      lastSaveDate: saveDelta > 0 ? todayKey : p.lastSaveDate,
-      transactions: [...created, ...p.transactions],
-    }))
+    updateActive((p) => {
+      const nextTransactions = [...created, ...p.transactions]
+      return {
+        ...p,
+        savedTotal: p.savedTotal + saveDelta,
+        streakDays: computeConsecutiveStreak(nextTransactions, nowDate),
+        lastSaveDate: saveDelta > 0 ? todayKey : p.lastSaveDate,
+        transactions: nextTransactions,
+      }
+    })
   }
 
   const quickSave = (amount: number, title = 'Quick save') => {
@@ -417,6 +422,7 @@ export function useBuckSaveStore() {
       return {
         ...p,
         savedTotal: Math.max(0, p.savedTotal + saveAmountDiff),
+        streakDays: computeConsecutiveStreak(nextTransactions),
         transactions: nextTransactions,
       }
     })
@@ -426,10 +432,12 @@ export function useBuckSaveStore() {
     updateActive((p) => {
       const target = p.transactions.find((t) => t.id === txId)
       const delta = target && target.type === 'save' ? target.amount : 0
+      const nextTransactions = p.transactions.filter((t) => t.id !== txId)
       return {
         ...p,
         savedTotal: Math.max(0, p.savedTotal - delta),
-        transactions: p.transactions.filter((t) => t.id !== txId),
+        streakDays: computeConsecutiveStreak(nextTransactions),
+        transactions: nextTransactions,
       }
     })
   }
@@ -530,15 +538,13 @@ export function useBuckSaveStore() {
         ...(p.weeklyCheckIns || []).filter((c) => c.weekKey !== input.weekKey),
       ]
 
+      const nextTransactions = [...extraTx, ...p.transactions]
       return {
         ...p,
         savedTotal: p.savedTotal + extraSave,
-        streakDays:
-          extraSave > 0 && p.lastSaveDate !== todayKey
-            ? Math.max(1, p.streakDays + 1)
-            : p.streakDays,
+        streakDays: computeConsecutiveStreak(nextTransactions, nowDate),
         lastSaveDate: extraSave > 0 ? todayKey : p.lastSaveDate,
-        transactions: [...extraTx, ...p.transactions],
+        transactions: nextTransactions,
         weeklyCheckIns: nextCheckIns,
         reminders: {
           ...p.reminders,
