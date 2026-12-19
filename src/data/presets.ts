@@ -266,6 +266,33 @@ export function getIsoWeekKey(date: Date = new Date()): string {
   return `${d.getFullYear()}-W${String(weekNo).padStart(2, '0')}`
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export function getWrappedUnlockStatus(
+  profile: { id: string; createdAt: string; weeklyCheckIns?: unknown[] },
+  nowMs: number = Date.now(),
+): { unlocked: boolean; daysRemaining: number } {
+  if (profile.id === 'demo-arjun') {
+    return { unlocked: true, daysRemaining: 0 }
+  }
+  if (profile.weeklyCheckIns && profile.weeklyCheckIns.length > 0) {
+    return { unlocked: true, daysRemaining: 0 }
+  }
+  const createdMs = new Date(profile.createdAt).getTime()
+  if (!Number.isFinite(createdMs)) {
+    return { unlocked: false, daysRemaining: 7 }
+  }
+  const ageMs = Math.max(0, nowMs - createdMs)
+  if (ageMs >= WEEK_MS) {
+    return { unlocked: true, daysRemaining: 0 }
+  }
+  return {
+    unlocked: false,
+    daysRemaining: Math.max(1, Math.ceil((WEEK_MS - ageMs) / DAY_MS)),
+  }
+}
+
 function stripGoalPrefix(raw: string): string {
   let text = raw.trim()
   const prefixRe =

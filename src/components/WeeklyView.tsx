@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Bell, CalendarCheck2, Check, Flame, Sparkles } from 'lucide-react'
-import { LLA_HABIT_TIPS, formatINR, getIsoWeekKey } from '../data/presets'
+import { LLA_HABIT_TIPS, formatINR, getIsoWeekKey, getWrappedUnlockStatus } from '../data/presets'
 import { detectAllLeaks } from '../lib/coachEngine'
 import type { ReminderSettings, UserProfile } from '../types'
 import { WrappedModal } from './WrappedModal'
@@ -51,6 +51,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
   const [note, setNote] = useState('')
   const [justSubmitted, setJustSubmitted] = useState(false)
   const [wrappedOpen, setWrappedOpen] = useState(false)
+  const { unlocked: wrappedUnlocked, daysRemaining: wrappedDaysLeft } = getWrappedUnlockStatus(profile)
 
   const selectedHabit = LLA_HABIT_TIPS.find((h) => h.num === habitNum) || LLA_HABIT_TIPS[0]
   const alreadyCheckedIn = profile.reminders.lastCheckInWeek === currentWeek
@@ -85,14 +86,24 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setWrappedOpen(true)}
-            className="btn-press h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
-            Play BuckSave Wrapped
-          </button>
+          {wrappedUnlocked ? (
+            <button
+              type="button"
+              onClick={() => setWrappedOpen(true)}
+              className="btn-press h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
+              Play BuckSave Wrapped
+            </button>
+          ) : (
+            <span
+              className="h-9 px-3.5 rounded-xl bg-card border border-hairline text-ink-muted text-xs font-mono flex items-center gap-1.5"
+              title="Unlocks after your first 7 days"
+            >
+              <Sparkles className="w-3.5 h-3.5" strokeWidth={1.5} />
+              Wrapped in {wrappedDaysLeft}d
+            </span>
+          )}
         </div>
       </div>
 

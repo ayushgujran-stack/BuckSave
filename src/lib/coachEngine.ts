@@ -49,12 +49,17 @@ const CATEGORY_RULES: { category: ExpenseCategory; patterns: RegExp[] }[] = [
   },
 ]
 
+const EXPLICIT_SAVE_RE =
+  /\b(saved|save|saving|banked|stashed|stash|put\s+aside|put\b.+\bin\s+savings|added?\b.+\bto\s+savings)\b/i
+const WEAK_SKIP_RE = /\b(skipped|skip|skipping|avoided|avoid)\b/i
 const SAVE_VERB_RE =
   /\b(saved|save|saving|banked|stashed|stash|skipped|skip|skipping|kept|put\s+aside|avoided|avoid|put\b.+\bin\s+savings|added?\b.+\bto\s+savings)\b/i
+const STRONG_SPEND_RE =
+  /\b((?:need|have|had|got|forced)\s+to\s+pay|paid|pay|paying|spent|spend|spending|bought|purchased|charged|cost\s+me|messed\s+up|missed\s+(?:my|the))\b/i
 const SKIP_PHRASE_RE =
   /\b(skipped|skip|skipping|not\s+(?:taking|going|buying|ordering|using|getting|spending)|didn'?t\s+(?:take|go|buy|order|use|get|spend)|didnt\s+(?:take|go|buy|order|use|get|spend)|avoided|avoid|instead\s+of|no\s+(?:auto|rickshaw|uber|ola|cab|chai|coffee|swiggy|zomato|delivery|snack|order))\b/i
 const SPEND_VERB_RE =
-  /\b(spent|spend|paid|pay|bought|buy|purchased|wasted|waste|leaked|leak|logged|log|cost|got|ordered)\b/i
+  /\b(spent|spend|paid|pay|paying|bought|buy|purchased|wasted|waste|leaked|leak|logged|log|cost|got|ordered|charged)\b/i
 
 const FILLER_WORDS = new Set([
   'i', 'im', 'ive', 'me', 'my', 'mine', 'we', 'our', 'you', 'your',
@@ -288,9 +293,9 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
   const hasStrictLogVerb = SAVE_VERB_RE.test(lowerAll) || SPEND_VERB_RE.test(lowerAll) || /\b(leak|leaked|waste|wasted|recurring)\b/i.test(lowerAll)
   if (trimmed.split(/\s+/).length > 10 && !hasStrictLogVerb) return []
 
-  // Count monetary numbers in the full message (excluding durations/times/counts).
+  // Count monetary numbers in the full message (excluding durations/times/counts/points).
   const TIME_UNIT_NUM_RE =
-    /\b\d+\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|x|%|percent)\b/gi
+    /\b\d+\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|point|points|pts|star|stars|mark|marks|score|x|%|percent)\b/gi
   const scrubbedForCount = trimmed.replace(TIME_UNIT_NUM_RE, ' ')
   const totalAmounts = scrubbedForCount.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?\d[\d,]*/gi) || []
 
@@ -317,7 +322,15 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
     if (!amount || amount <= 0) continue
 
     const lower = part.toLowerCase()
-    const isSave = SAVE_VERB_RE.test(lower) || /\b(?:didn'?t|didnt|not)\s+(?:take|go|buy|order|spend)\b/i.test(lower) && /\b(sav|skip|avoid|kept|stash|bank)\w*/i.test(lower)
+    const hasExplicitSave = EXPLICIT_SAVE_RE.test(lower)
+    const hasStrongSpend = STRONG_SPEND_RE.test(lower)
+    const hasWeakSkip = WEAK_SKIP_RE.test(lower)
+    // Strong spend phrases ("need to pay 400", "messed up", "missed my bus") beat weak "skipped"
+    // unless the user explicitly says they saved/banked/stashed money.
+    const isSave =
+      hasExplicitSave ||
+      (!hasStrongSpend && hasWeakSkip) ||
+      (!hasStrongSpend && /\bkept\b/i.test(lower))
     const isRecurring =
       !isSave &&
       /\b(leak|leaked|waste|wasted|recurring|repeat|repeating|daily|every\s+day|weekly|every\s+week|monthly|every\s+month)\b/i.test(
@@ -330,8 +343,16 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
       /\b(for|on)\b/i.test(lower) ||
       /(?:₹|\brs\.?|\binr\b|\bbucks\b)/i.test(lower)
 
+    const matchIdx = match.index ?? 0
+    const afterAmount = partWithoutTime.slice(matchIdx + match[0].length)
     const withoutAmount = partWithoutTime.replace(match[0], ' ')
-    const keyword = extractItemKeywords(withoutAmount)
+    // For spends inside multi-clause sentences ("skipped my bus ... pay 400 for the auto"),
+    // prefer the item keyword right after the amount so we log "Auto" instead of "Bus auto".
+    const afterKeyword = !isSave && afterAmount.trim() ? extractItemKeywords(afterAmount) : ''
+    const hasKnownAfterKeyword =
+      Boolean(afterKeyword) &&
+      CATEGORY_RULES.some((rule) => rule.patterns.some((re) => re.test(afterKeyword)))
+    const keyword = hasKnownAfterKeyword ? afterKeyword : extractItemKeywords(withoutAmount)
 
     // For short log format like "140 cold coffee" require an item word AND amount >= 5
     if (!hasCurrencyOrVerb && (!keyword || amount < 5)) continue
@@ -344,7 +365,7 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
     entries.push({
       title,
       amount,
-      category: isSave ? 'Savings' : detectCategory(withoutAmount),
+      category: isSave ? 'Savings' : detectCategory(hasKnownAfterKeyword ? afterKeyword : withoutAmount),
       type: isSave ? 'save' : 'spend',
       ...(isRecurring ? { recurring: true } : {}),
     })

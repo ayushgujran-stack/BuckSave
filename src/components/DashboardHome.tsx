@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Bell, Check, Flame, Pencil, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
-import { LLA_HABIT_TIPS, MOTIVATION_LINES, formatINR, getIsoWeekKey } from '../data/presets'
+import {
+  LLA_HABIT_TIPS,
+  MOTIVATION_LINES,
+  formatINR,
+  getIsoWeekKey,
+  getWrappedUnlockStatus,
+} from '../data/presets'
 import { detectAllLeaks, getTimeline } from '../lib/coachEngine'
 import type { TabId, UserProfile } from '../types'
 import { GoalIcon } from './GoalIcon'
@@ -26,7 +32,9 @@ export function DashboardHome({
 }: Props) {
   const firstName = profile.name.split(' ')[0] || 'friend'
   const currentWeek = getIsoWeekKey()
+  const { unlocked: wrappedUnlocked } = getWrappedUnlockStatus(profile)
   const showReminderBanner =
+    wrappedUnlocked &&
     profile.reminders.enabled &&
     profile.reminders.lastCheckInWeek !== currentWeek &&
     profile.reminders.dismissedWeek !== currentWeek

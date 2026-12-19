@@ -290,6 +290,16 @@
 - **Single-amount sentence preservation:** Avoids splitting on commas when a message contains only one monetary amount, so `"I saved up 400, is not going auto rickshaw, not taking auto rickshaw"` keeps the save verb, amount, and item together instead of losing the item keyword across fragments.
 - **Expanded save intent detection:** Recognizes natural phrasing (`saved up`, `saving`, `avoided`, `put ... in savings`, `added ... to savings`) so Coach saves reliably update `savedTotal` and streak on the Dashboard.
 - **Short keyword titles:** Replaced the small verb stripper with `extractItemKeywords()` + `formatEntryTitle()` (compound-phrase matching + `CATEGORY_RULES` extraction + deduplicated stopword fallback capped at 3 words). Logs concise labels like **`Skipped auto rickshaw`** (`+₹400`) or **`Doll`** (`-₹200`) instead of dumping full sentences into Expenses.
+- **Spend-beats-skip priority (`20:22`):** Fixed `"If I messed up I skipped my bus somehow I need to pay 400 for the auto now"` misclassifying as a `+₹400` save. Split `EXPLICIT_SAVE_RE` from `WEAK_SKIP_RE`, added `STRONG_SPEND_RE` (`need to pay`, `have to pay`, `had to pay`, `messed up`, `missed my`, etc.), and preferred the category keyword immediately after the amount for spends (logs **`Auto` · `-₹400` · `Commute`** instead of `Skipped bus auto`). Also filtered `point/points/pts/star/mark/score` counts from `TIME_UNIT_NUM_RE`.
+
+### 20:30 — Milestone Confetti Celebrations & 100% Victory Note (`src/components/MilestoneCelebration.tsx`, `src/App.tsx`)
+- **25% / 50% / 75% / 100% triggers:** Automatically detects upward threshold crossings during the session (no popup spam on reload or profile switch) and launches a portal-mounted 60fps HTML5 `<canvas>` confetti engine (respecting `prefers-reduced-motion`).
+- **Escalating celebration:** 25% emerald single burst, 50% teal/blue dual wave, 75% violet/gold dual wave, and **100% multi-wave fireworks shower** with a bigger gradient hero card.
+- **One-sentence Victory Note (100%):** Summarizes the user's real journey in one natural Gen Z sentence combining their biggest save/skip win, streak, and the biggest leak or spend category they navigated, plus `Best move` / `Survived` micro-cards.
+
+### 20:33 — Gate BuckSave Wrapped Until After Week 1 (`src/data/presets.ts`, `DashboardHome.tsx`, `WeeklyView.tsx`)
+- **Root cause:** `showReminderBanner` only checked `lastCheckInWeek` and `dismissedWeek`, so brand-new users saw **"BuckSave Wrapped is ready"** on Day 1.
+- **Fix:** Added `getWrappedUnlockStatus(profile)` requiring **7 full days** since `createdAt` (or a completed weekly check-in, or the seeded Demo Arjun profile). Hides the Home notification banner until unlocked and shows a clean `Wrapped in {N}d` countdown badge inside Weekly.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

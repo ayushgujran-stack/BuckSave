@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { CalendarCheck2, Flame, Home, MessageSquare, Receipt } from 'lucide-react'
 import { DashboardHome } from './components/DashboardHome'
+import { MilestoneCelebration, type MilestoneValue } from './components/MilestoneCelebration'
 import { Onboarding } from './components/Onboarding'
 import { ProfileMenu } from './components/ProfileMenu'
 import UserCursor from './components/originkit/ui/usercursor-custom-style'
@@ -52,6 +53,41 @@ export function App() {
   } = useBuckSaveStore()
 
   const [tab, setTab] = useState<TabId>('home')
+  const [celebration, setCelebration] = useState<MilestoneValue | null>(null)
+  const prevPctRef = useRef<{ id: string; pct: number } | null>(null)
+
+  const currentPct = activeProfile
+    ? Math.min(
+        100,
+        Math.round((activeProfile.savedTotal / Math.max(1, activeProfile.goalTarget)) * 100),
+      )
+    : 0
+
+  useEffect(() => {
+    if (!activeProfile) {
+      prevPctRef.current = null
+      return
+    }
+    const prev = prevPctRef.current
+    if (!prev || prev.id !== activeProfile.id) {
+      prevPctRef.current = { id: activeProfile.id, pct: currentPct }
+      return
+    }
+    let timer: number | undefined
+    if (currentPct > prev.pct) {
+      const milestones: MilestoneValue[] = [100, 75, 50, 25]
+      const crossed = milestones.find((m) => prev.pct < m && currentPct >= m)
+      if (crossed) {
+        timer = window.setTimeout(() => {
+          setCelebration(crossed)
+        }, 0)
+      }
+    }
+    prevPctRef.current = { id: activeProfile.id, pct: currentPct }
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [activeProfile, currentPct])
 
   if (!activeProfile) {
     return (
@@ -74,15 +110,19 @@ export function App() {
     )
   }
 
-  const pct = Math.min(
-    100,
-    Math.round((activeProfile.savedTotal / Math.max(1, activeProfile.goalTarget)) * 100),
-  )
+  const pct = currentPct
   const firstName = activeProfile.name.trim().split(/\s+/)[0] || activeProfile.name
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row">
       <UserCursor name={firstName} fullScreen desktopOnly labelDurationMs={3500} />
+      {celebration !== null && (
+        <MilestoneCelebration
+          profile={activeProfile}
+          milestone={celebration}
+          onClose={() => setCelebration(null)}
+        />
+      )}
       {/* Mobile Top Bar (< 768px) */}
       <header className="md:hidden sticky top-0 z-30 h-14 px-4 pt-[env(safe-area-inset-top)] bg-card/95 backdrop-blur-sm border-b border-hairline flex items-center justify-between gap-3">
         <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
