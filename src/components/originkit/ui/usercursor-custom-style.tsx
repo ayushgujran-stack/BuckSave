@@ -212,6 +212,16 @@ function __OriginkitBase_UserCursor(props: Props) {
         mass: 0.45,
     })
 
+    // Directional arrow rotation: rotates toward the movement vector while
+    // moving, then settles cleanly back to normal (0°) when movement pauses.
+    const arrowRotateTarget = useMotionValue(0)
+    const arrowRotation = useSpring(arrowRotateTarget, {
+        stiffness: 340,
+        damping: 26,
+        mass: 0.45,
+    })
+    const idleRotateTimerRef = useRef<number | null>(null)
+
     // --- pointer listeners ---------------------------------------------------
     const lastSampleRef = useRef<{ x: number; y: number; t: number } | null>(
         null
@@ -260,6 +270,33 @@ function __OriginkitBase_UserCursor(props: Props) {
             const sign = vx === 0 ? 0 : vx > 0 ? 1 : -1
             labelTiltTarget.set(sign * norm * labelTiltStrength)
 
+            // Arrow points toward direction of travel (tip rests at ≈ -124.7°).
+            // Only pivot when moving clearly so tiny tremors stay calm.
+            if (speed > 110) {
+                const moveDeg = (Math.atan2(vy, vx) * 180) / Math.PI
+                let delta = moveDeg + 124.7
+                while (delta > 180) delta -= 360
+                while (delta < -180) delta += 360
+                // Scale slightly by speed so gentle moves ease in softly.
+                const weight = Math.min(1, (speed - 110) / 420)
+                // Keep rotation relative to current target via shortest arc.
+                const current = arrowRotateTarget.get()
+                let step = delta * weight - current
+                while (step > 180) step -= 360
+                while (step < -180) step += 360
+                arrowRotateTarget.set(current + step)
+            }
+            if (idleRotateTimerRef.current !== null) {
+                window.clearTimeout(idleRotateTimerRef.current)
+            }
+            idleRotateTimerRef.current = window.setTimeout(() => {
+                // Return smoothly via shortest arc to the nearest 0° (multiple of 360°).
+                const current = arrowRotateTarget.get()
+                const nearestRest = Math.round(current / 360) * 360
+                arrowRotateTarget.set(nearestRest)
+                idleRotateTimerRef.current = null
+            }, 160)
+
             if (fullScreen) setHovering(true)
         }
 
@@ -271,8 +308,14 @@ function __OriginkitBase_UserCursor(props: Props) {
             setHovering(false)
             // Reset velocity sample so re-entering doesn't yield a huge dt.
             lastSampleRef.current = null
-            // Settle label tilt back to neutral on leave.
+            // Settle label tilt and arrow rotation back to neutral on leave.
             labelTiltTarget.set(0)
+            if (idleRotateTimerRef.current !== null) {
+                window.clearTimeout(idleRotateTimerRef.current)
+                idleRotateTimerRef.current = null
+            }
+            const current = arrowRotateTarget.get()
+            arrowRotateTarget.set(Math.round(current / 360) * 360)
         }
 
         if (fullScreen) {
@@ -305,6 +348,10 @@ function __OriginkitBase_UserCursor(props: Props) {
                 el.removeEventListener("mouseenter", onEnter)
                 el.removeEventListener("mouseleave", onLeave)
             }
+            if (idleRotateTimerRef.current !== null) {
+                window.clearTimeout(idleRotateTimerRef.current)
+                idleRotateTimerRef.current = null
+            }
             // Make sure we drop a `pressed` flag if we unmount mid-press.
             setPressed(false)
         }
@@ -319,6 +366,7 @@ function __OriginkitBase_UserCursor(props: Props) {
         mouseX,
         mouseY,
         labelTiltTarget,
+        arrowRotateTarget,
     ])
 
     // --- visibility resolution ----------------------------------------------
@@ -355,6 +403,7 @@ function __OriginkitBase_UserCursor(props: Props) {
         labelTiltTarget,
         arrowX,
         arrowY,
+        arrowRotation,
         labelX,
         labelY,
     ])
@@ -456,6 +505,7 @@ function __OriginkitBase_UserCursor(props: Props) {
             visible={visible}
             arrowX={arrowX}
             arrowY={arrowY}
+            arrowRotation={arrowRotation}
             labelX={labelTranslateX}
             labelY={labelTranslateY}
             labelRotation={labelRotation}
@@ -500,6 +550,7 @@ function CursorLayer(props: {
     visible: boolean
     arrowX: any
     arrowY: any
+    arrowRotation: any
     labelX: any
     labelY: any
     labelRotation: any
@@ -517,6 +568,7 @@ function CursorLayer(props: {
         visible,
         arrowX,
         arrowY,
+        arrowRotation,
         labelX,
         labelY,
         labelRotation,
@@ -571,6 +623,7 @@ function CursorLayer(props: {
                     left: 0,
                     x: arrowX,
                     y: arrowY,
+                    rotate: arrowRotation,
                     scale,
                     width: size,
                     height: size,
