@@ -300,6 +300,9 @@
 ### 20:33 — Gate BuckSave Wrapped Until After Week 1 (`src/data/presets.ts`, `DashboardHome.tsx`, `WeeklyView.tsx`)
 - **Root cause:** `showReminderBanner` only checked `lastCheckInWeek` and `dismissedWeek`, so brand-new users saw **"BuckSave Wrapped is ready"** on Day 1.
 - **Fix:** Added `getWrappedUnlockStatus(profile)` requiring **7 full days** since `createdAt` (or a completed weekly check-in, or the seeded Demo Arjun profile). Hides the Home notification banner until unlocked and shows a clean `Wrapped in {N}d` countdown badge inside Weekly.
+
+### 20:35 — Smooth Onboarding Reveal Exit Transition (`src/components/Onboarding.tsx`)
+- Replaced the abrupt unmount cut after the weeks countdown with a `480ms` eased fade + subtle upward scale-out (`opacity: 0`, `translateY(-18px) scale(0.96)`, respecting `prefers-reduced-motion`) before handing off to the Dashboard's rise-in entrance.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

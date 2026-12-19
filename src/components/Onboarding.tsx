@@ -41,8 +41,10 @@ export function Onboarding({
   const [displayWeeks, setDisplayWeeks] = useState(0)
   const [revealWeeks, setRevealWeeks] = useState(0)
   const [showRevealCaption, setShowRevealCaption] = useState(false)
+  const [leavingReveal, setLeavingReveal] = useState(false)
   const pendingPayloadRef = useRef<OnboardingPayload | null>(null)
   const completedRef = useRef(false)
+  const leaveTimerRef = useRef<number | null>(null)
 
   const trimmedName = name.trim()
   const firstName = trimmedName.split(' ')[0] || 'friend'
@@ -57,8 +59,26 @@ export function Onboarding({
     const payload = pendingPayloadRef.current
     if (!payload) return
     completedRef.current = true
-    onComplete(payload)
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (prefersReduced) {
+      onComplete(payload)
+      return
+    }
+    setLeavingReveal(true)
+    leaveTimerRef.current = window.setTimeout(() => {
+      onComplete(payload)
+    }, 480)
   }, [onComplete])
+
+  useEffect(() => {
+    return () => {
+      if (leaveTimerRef.current !== null) {
+        window.clearTimeout(leaveTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (step !== 4) return
@@ -158,6 +178,7 @@ export function Onboarding({
     setRevealWeeks(computedWeeks)
     setDisplayWeeks(0)
     setShowRevealCaption(false)
+    setLeavingReveal(false)
     setStep(4)
   }
 
@@ -174,9 +195,17 @@ export function Onboarding({
           }
         }}
         aria-label={`Estimated ${revealWeeks} weeks till your ${goalLabel} hits. Tap to continue.`}
-        className="min-h-screen bg-canvas flex flex-col items-center justify-center px-6 cursor-pointer select-none"
+        className="min-h-dvh bg-canvas flex flex-col items-center justify-center px-6 cursor-pointer select-none"
       >
-        <div className="flex flex-col items-center text-center">
+        <div
+          style={{
+            opacity: leavingReveal ? 0 : 1,
+            transform: leavingReveal ? 'translateY(-18px) scale(0.96)' : 'translateY(0) scale(1)',
+            transition:
+              'opacity 460ms cubic-bezier(0.22, 1, 0.36, 1), transform 480ms cubic-bezier(0.22, 1, 0.36, 1)',
+          }}
+          className="flex flex-col items-center text-center will-change-transform"
+        >
           <div
             style={{
               transform: showRevealCaption ? 'translateY(-14px)' : 'translateY(10px)',
