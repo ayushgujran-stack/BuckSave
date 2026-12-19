@@ -304,6 +304,9 @@
 
 ### 20:35 — Smooth Onboarding Reveal Exit Transition (`src/components/Onboarding.tsx`)
 - Replaced the abrupt unmount cut after the weeks countdown with a `480ms` eased fade + subtle upward scale-out (`opacity: 0`, `translateY(-18px) scale(0.96)`, respecting `prefers-reduced-motion`) before handing off to the Dashboard's rise-in entrance.
+
+### 20:44 — Rolling 7-Day Cashflow & "Net this week" (`src/components/DashboardHome.tsx`)
+- Kept `savedTotal` (goal vault) protected from everyday spends per user decision, and added a compact 3-column rolling 7-day strip right below the goal bar showing **`Saved 7d`**, **`Spent 7d`**, and **`Net this week`** (`savedThisWeek - spentThisWeek`).
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

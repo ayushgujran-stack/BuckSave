@@ -47,6 +47,21 @@ export function DashboardHome({
   const progressRatio = profile.goalTarget > 0 ? Math.min(1, profile.savedTotal / profile.goalTarget) : 0
   const leaks = detectAllLeaks(profile)
 
+  // Rolling 7-day cashflow (keeps savedTotal vault protected while showing real net impact)
+  const [windowStart] = useState(() => {
+    const now = new Date()
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime()
+  })
+  let savedThisWeek = 0
+  let spentThisWeek = 0
+  for (const tx of profile.transactions) {
+    if (new Date(tx.date).getTime() >= windowStart) {
+      if (tx.type === 'save') savedThisWeek += tx.amount
+      else spentThisWeek += tx.amount
+    }
+  }
+  const netThisWeek = savedThisWeek - spentThisWeek
+
   const [customAmount, setCustomAmount] = useState('')
   const [customNote, setCustomNote] = useState('')
   const [habitIdx, setHabitIdx] = useState(0)
@@ -299,6 +314,33 @@ export function DashboardHome({
                 {remaining === 0
                   ? 'Manifested'
                   : `${formatINR(remaining)} left · ${weeks} wks at ${formatINR(profile.weeklySaveTarget)}/wk`}
+              </span>
+            </div>
+          </div>
+
+          {/* Rolling 7-day Cashflow */}
+          <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-hairline">
+            <div className="rounded-xl bg-raised border border-hairline px-3 py-2.5 min-w-0">
+              <span className="block font-mono text-[10px] text-ink-muted">Saved 7d</span>
+              <span className="block font-mono text-xs sm:text-sm font-semibold tabular-nums text-accent truncate mt-0.5">
+                +{formatINR(savedThisWeek)}
+              </span>
+            </div>
+            <div className="rounded-xl bg-raised border border-hairline px-3 py-2.5 min-w-0">
+              <span className="block font-mono text-[10px] text-ink-muted">Spent 7d</span>
+              <span className="block font-mono text-xs sm:text-sm font-semibold tabular-nums text-ink truncate mt-0.5">
+                -{formatINR(spentThisWeek)}
+              </span>
+            </div>
+            <div className="rounded-xl bg-raised border border-hairline px-3 py-2.5 min-w-0">
+              <span className="block font-mono text-[10px] text-ink-muted">Net this week</span>
+              <span
+                className={`block font-mono text-xs sm:text-sm font-semibold tabular-nums truncate mt-0.5 ${
+                  netThisWeek >= 0 ? 'text-accent' : 'text-ink'
+                }`}
+              >
+                {netThisWeek >= 0 ? '+' : '-'}
+                {formatINR(Math.abs(netThisWeek))}
               </span>
             </div>
           </div>
