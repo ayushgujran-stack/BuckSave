@@ -58,6 +58,24 @@ export interface ReminderSettings {
   lastCheckInAt?: string
 }
 
+export type BillingCycle = 'monthly' | 'yearly' | 'custom'
+export type CustomIntervalUnit = 'days' | 'weeks' | 'months'
+export type BillKind = 'sub' | 'internet' | 'living'
+export type BillStatus = 'keep' | 'audit' | 'dropped'
+
+export interface SubscriptionItem {
+  id: string
+  name: string
+  amount: number
+  kind: BillKind
+  cycle: BillingCycle
+  customEvery?: number
+  customUnit?: CustomIntervalUnit
+  status: BillStatus
+  note?: string
+  createdAt: string
+}
+
 export interface UserProfile {
   id: string
   name: string
@@ -76,6 +94,7 @@ export interface UserProfile {
   createdAt: string
   lastSaveDate?: string
   weeklyCheckIns?: WeeklyCheckIn[]
+  subscriptions?: SubscriptionItem[]
 }
 
 export interface DetectedLeak {
@@ -89,4 +108,6 @@ export interface DetectedLeak {
   pctOfGoal: number
   swapTip: string
   habitRef: string
+  skippedCount?: number
+  source?: 'spend' | 'sub'
 }

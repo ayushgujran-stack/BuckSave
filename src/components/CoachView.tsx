@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowUp, MessageSquare } from 'lucide-react'
+import { ArrowUp, MessageSquare, Mic } from 'lucide-react'
 import { parseMessageEntries, requestCoachReply } from '../lib/coachEngine'
 import type { ChatMessage, Transaction, UserProfile } from '../types'
+import { VoiceOverlay } from './VoiceOverlay'
 
 interface Props {
   profile: UserProfile
@@ -15,8 +16,8 @@ interface Props {
 const QUICK_PROMPTS = [
   '140 cold coffee',
   'saved 250',
-  'Show my top leak',
-  'Motivate me',
+  'top leak',
+  'hype me up',
 ]
 
 export function CoachView({
@@ -27,6 +28,7 @@ export function CoachView({
   const firstName = profile.name.split(' ')[0] || 'friend'
   const [input, setInput] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [voiceOpen, setVoiceOpen] = useState(false)
   const sendingRef = useRef(false)
   const listEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -100,13 +102,13 @@ export function CoachView({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="font-mono text-xs text-ink-muted">Savings Coach</p>
+          <p className="font-mono text-xs text-ink-muted">Coach</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink">
-            Coach for {firstName}
+            Yo {firstName}, talk money
           </h1>
         </div>
         <span className="text-xs font-mono text-ink-muted">
-          Log spends or ask for habit swaps
+          Drop spends or ask for swaps
         </span>
       </div>
 
@@ -160,7 +162,7 @@ export function CoachView({
           {isSending && (
             <div className="flex justify-start">
               <div className="rounded-2xl px-4 py-2.5 text-xs font-mono text-ink-muted bg-raised border border-hairline">
-                Thinking
+                Cooking
               </div>
             </div>
           )}
@@ -180,11 +182,20 @@ export function CoachView({
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder='Try "140 cold coffee" or "saved 250"'
+            placeholder='Drop "140 cold coffee" or "saved 250"'
             aria-label="Message BuckSave coach"
             disabled={isSending}
             className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
           />
+          <button
+            type="button"
+            onClick={() => setVoiceOpen(true)}
+            disabled={isSending}
+            aria-label="Speak message"
+            className="btn-press h-10 w-10 rounded-xl bg-raised border border-hairline hover:border-hairline-strong text-ink-secondary hover:text-ink flex items-center justify-center disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
+          >
+            <Mic className="w-4 h-4" strokeWidth={1.5} />
+          </button>
           <button
             type="submit"
             disabled={!input.trim() || isSending}
@@ -195,6 +206,16 @@ export function CoachView({
           </button>
         </form>
       </div>
+
+      {voiceOpen && (
+        <VoiceOverlay
+          onClose={() => setVoiceOpen(false)}
+          onCommitTranscript={(spoken) => {
+            setVoiceOpen(false)
+            void sendMessage(spoken)
+          }}
+        />
+      )}
     </div>
   )
 }

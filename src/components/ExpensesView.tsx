@@ -4,7 +4,6 @@ import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 
 import { formatINR } from '../data/presets'
 import { detectCategory } from '../lib/coachEngine'
 import type { ExpenseCategory, Transaction, UserProfile } from '../types'
-import { HairlineFigure } from './HairlineFigure'
 
 const SPEND_CATEGORIES: ExpenseCategory[] = [
   'Food & Chai',
@@ -133,18 +132,6 @@ export function ExpensesView({
     })
   }, [spendTransactions])
 
-  const activeCategoryIndex = useMemo(() => {
-    if (filterCategory === 'All' || filterCategory === 'Savings') return null
-    const idx = SPEND_CATEGORIES.indexOf(filterCategory)
-    return idx >= 0 ? idx : null
-  }, [filterCategory])
-
-  const handleSelectRiffleCategory = (idx: number) => {
-    const cat = SPEND_CATEGORIES[idx]
-    if (!cat) return
-    setFilterCategory((prev) => (prev === cat ? 'All' : cat))
-  }
-
   const filteredTransactions = useMemo(() => {
     return profile.transactions.filter((t) => {
       if (filterCategory !== 'All' && t.category !== filterCategory) return false
@@ -158,9 +145,9 @@ export function ExpensesView({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="font-mono text-xs text-ink-muted">Expense Ledger</p>
+          <p className="font-mono text-xs text-ink-muted">Ledger</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink">
-            Small spends & categories
+            Where it went
           </h1>
         </div>
         <div className="text-xs font-mono text-ink-muted tabular-nums">
@@ -229,7 +216,7 @@ export function ExpensesView({
               className="btn-press w-full h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4" strokeWidth={1.5} />
-              Add spend
+              Log it
             </button>
           </div>
         </div>
@@ -246,7 +233,7 @@ export function ExpensesView({
             }`}
           >
             <Repeat className="w-3.5 h-3.5" strokeWidth={1.5} />
-            Recurring habit
+            Repeat leak
           </button>
           {title.trim() && !manualCategory && (
             <span className="text-[11px] font-mono text-ink-muted">
@@ -256,66 +243,50 @@ export function ExpensesView({
         </div>
       </form>
 
-      {/* Asymmetric Breakdown: Recharts (8 cols) + Hairline Ledger Riffle (4 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <section className="lg:col-span-8 rounded-2xl bg-card border border-hairline p-5 flex flex-col justify-between min-w-0">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <h2 className="text-sm font-semibold text-ink">Category breakdown</h2>
-            <span className="text-xs font-mono text-ink-muted">Top spend highlighted</span>
-          </div>
+      {/* Full-width Spend Split Chart */}
+      <section className="rounded-2xl bg-card border border-hairline p-5 flex flex-col justify-between min-w-0">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <h2 className="text-sm font-semibold text-ink">Spend split</h2>
+          <span className="text-xs font-mono text-ink-muted">Loudest leak highlighted</span>
+        </div>
 
-          {spendTransactions.length === 0 ? (
-            <div className="h-[220px] rounded-xl bg-raised border border-hairline flex flex-col items-center justify-center text-center px-4">
-              <p className="text-sm font-medium text-ink">No spend entries yet</p>
-              <p className="text-xs text-ink-muted mt-1">
-                Log a coffee, delivery, or subscription above to map your categories.
-              </p>
-            </div>
-          ) : (
-            <div className="w-full h-[220px] min-w-0">
-              <ResponsiveContainer width="100%" height={220} minWidth={0}>
-                <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                  <XAxis
-                    dataKey="short"
-                    tick={{ fill: '#8a8a93', fontSize: 11, fontFamily: 'JetBrains Mono' }}
-                    axisLine={{ stroke: 'rgba(250,250,250,0.08)' }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fill: '#8a8a93', fontSize: 11, fontFamily: 'JetBrains Mono' }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v))}
-                  />
-                  <Tooltip content={<SpendTooltip />} cursor={{ fill: 'rgba(250,250,250,0.04)' }} />
-                  <Bar dataKey="total" radius={[6, 6, 0, 0]} maxBarSize={44}>
-                    {chartData.map((entry) => (
-                      <Cell
-                        key={entry.category}
-                        fill={entry.isTop ? '#4cc38a' : '#3f3f46'}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
-
-        <section className="lg:col-span-4 rounded-2xl bg-card border border-hairline p-4 flex flex-col justify-between min-w-0">
-          <HairlineFigure
-            figure="ledger-riffle"
-            activeCategoryIndex={activeCategoryIndex}
-            onSelectCategory={handleSelectRiffleCategory}
-            label="Category cards"
-            autoTour={false}
-          />
-          <div className="pt-2 border-t border-hairline flex items-center justify-between text-[11px] font-mono text-ink-muted">
-            <span>Tap card to filter</span>
-            <span className="text-ink">{filterCategory}</span>
+        {spendTransactions.length === 0 ? (
+          <div className="h-[220px] rounded-xl bg-raised border border-hairline flex flex-col items-center justify-center text-center px-4">
+            <p className="text-sm font-medium text-ink">Clean slate so far</p>
+            <p className="text-xs text-ink-muted mt-1">
+              Drop a coffee, auto, or sub above.
+            </p>
           </div>
-        </section>
-      </div>
+        ) : (
+          <div className="w-full h-[220px] min-w-0">
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <XAxis
+                  dataKey="short"
+                  tick={{ fill: '#8a8a93', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                  axisLine={{ stroke: 'rgba(250,250,250,0.08)' }}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fill: '#8a8a93', fontSize: 11, fontFamily: 'JetBrains Mono' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v))}
+                />
+                <Tooltip content={<SpendTooltip />} cursor={{ fill: 'rgba(250,250,250,0.04)' }} />
+                <Bar dataKey="total" radius={[6, 6, 0, 0]} maxBarSize={52}>
+                  {chartData.map((entry) => (
+                    <Cell
+                      key={entry.category}
+                      fill={entry.isTop ? '#4cc38a' : '#3f3f46'}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
 
       {/* Filters & Categorized Ledger */}
       <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">

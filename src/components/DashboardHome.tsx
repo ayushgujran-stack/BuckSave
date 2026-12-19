@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Bell, Check, Pencil, Plus, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, Bell, Check, Flame, Pencil, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
 import { LLA_HABIT_TIPS, MOTIVATION_LINES, formatINR, getIsoWeekKey } from '../data/presets'
-import { getTimeline } from '../lib/coachEngine'
+import { detectAllLeaks, getTimeline } from '../lib/coachEngine'
 import type { TabId, UserProfile } from '../types'
 import { GoalIcon } from './GoalIcon'
 import { HairlineFigure } from './HairlineFigure'
+import { WrappedModal } from './WrappedModal'
 
 interface Props {
   profile: UserProfile
@@ -36,10 +37,12 @@ export function DashboardHome({
     profile.weeklySaveTarget,
   )
   const progressRatio = profile.goalTarget > 0 ? Math.min(1, profile.savedTotal / profile.goalTarget) : 0
+  const leaks = detectAllLeaks(profile)
 
   const [customAmount, setCustomAmount] = useState('')
   const [customNote, setCustomNote] = useState('')
   const [habitIdx, setHabitIdx] = useState(0)
+  const [wrappedOpen, setWrappedOpen] = useState(false)
 
   const [editingGoal, setEditingGoal] = useState(false)
   const [draftLabel, setDraftLabel] = useState(profile.goalLabel)
@@ -84,46 +87,62 @@ export function DashboardHome({
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <p className="font-mono text-xs text-ink-muted">Dashboard · {currentWeek}</p>
+          <p className="font-mono text-xs text-ink-muted">{currentWeek}</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink truncate">
-            {firstName}'s Goal — {profile.goalLabel}
+            Yo {firstName} · {profile.goalLabel}
           </h1>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-mono text-ink-muted tabular-nums">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-ink-muted tabular-nums">
           <span>
-            Streak <strong className="font-semibold text-ink">{profile.streakDays}d</strong>
+            <span aria-hidden="true">🔥</span>{' '}
+            <strong className="font-semibold text-ink">{profile.streakDays}d</strong>
           </span>
           <span>·</span>
           <span>
-            Pace <strong className="font-semibold text-ink">{formatINR(profile.weeklySaveTarget)}/wk</strong>
+            <span aria-hidden="true">🏃</span>{' '}
+            <strong className="font-semibold text-ink">{formatINR(profile.weeklySaveTarget)}/wk</strong>
           </span>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => onGoTab('leaks')}
+            className="inline-flex items-center gap-1 hover:text-ink surface-transition cursor-pointer"
+          >
+            <Flame className={`w-3.5 h-3.5 ${leaks.length > 0 ? 'text-accent' : 'text-ink-muted'}`} strokeWidth={1.75} />
+            <strong className="font-semibold text-ink">{leaks.length}</strong>{' '}
+            {leaks.length === 1 ? 'leak' : 'leaks'}
+          </button>
         </div>
       </div>
 
-      {/* In-App Weekly Reminder Banner */}
+      {/* In-App Weekly Reminder Notification (Tap to play BuckSave Wrapped) */}
       {showReminderBanner && (
         <div
           role="region"
-          aria-label="Weekly check-in reminder"
+          aria-label="Weekly BuckSave Wrapped notification"
           className="rounded-2xl bg-card border border-hairline-strong p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setWrappedOpen(true)}
+            className="flex items-start sm:items-center gap-3 min-w-0 flex-1 text-left cursor-pointer group"
+          >
             <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
               <Bell className="w-4 h-4" strokeWidth={1.5} />
             </div>
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-ink">
-                Weekly check-in ready for {firstName}
+              <div className="text-sm font-semibold text-ink group-hover:text-accent surface-transition">
+                BuckSave Wrapped is ready, {firstName}
               </div>
               <div className="text-xs text-ink-secondary mt-0.5">
-                Cadence <span className="font-mono text-ink">{profile.reminders.day} · {profile.reminders.time}</span> · Target{' '}
+                Tap to play your {currentWeek} recap · Target{' '}
                 <span className="font-mono font-semibold tabular-nums text-ink">
                   {formatINR(profile.weeklySaveTarget)}/wk
                 </span>
               </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -135,10 +154,18 @@ export function DashboardHome({
             </button>
             <button
               type="button"
-              onClick={() => onGoTab('weekly')}
-              className="btn-press h-9 px-4 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setWrappedOpen(true)}
+              className="btn-press h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
-              Check in
+              <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
+              Play Wrapped
+            </button>
+            <button
+              type="button"
+              onClick={() => onGoTab('weekly')}
+              className="btn-press h-9 px-3.5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              Run it
               <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
           </div>
@@ -155,7 +182,7 @@ export function DashboardHome({
                 <GoalIcon icon={profile.goalIcon} className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-mono text-ink-muted">Saved toward goal</div>
+                <div className="text-xs font-mono text-ink-muted">Stacked so far</div>
                 <div className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-ink truncate">
                   {formatINR(profile.savedTotal)}
                   <span className="text-sm font-normal text-ink-muted ml-2">
@@ -178,7 +205,7 @@ export function DashboardHome({
               ) : (
                 <>
                   <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Edit goal & pace
+                  Tweak goal
                 </>
               )}
             </button>
@@ -261,10 +288,10 @@ export function DashboardHome({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
-              <span className="font-semibold text-accent">{pct}% funded</span>
+              <span className="font-semibold text-accent">{pct}% locked</span>
               <span className="text-ink-secondary">
                 {remaining === 0
-                  ? 'Goal funded'
+                  ? 'Manifested'
                   : `${formatINR(remaining)} left · ${weeks} wks at ${formatINR(profile.weeklySaveTarget)}/wk`}
               </span>
             </div>
@@ -286,8 +313,8 @@ export function DashboardHome({
           {/* Quick Save */}
           <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">Quick save</h2>
-              <span className="text-xs font-mono text-ink-muted">Instant stash</span>
+              <h2 className="text-sm font-semibold text-ink">Quick stash</h2>
+              <span className="text-xs font-mono text-ink-muted">No cap, instant</span>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
@@ -337,7 +364,7 @@ export function DashboardHome({
           <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-mono text-ink-muted">
-                Habit pulse · {habit.num}/9
+                Playbook · {habit.num}/9
               </span>
               <button
                 type="button"
@@ -345,7 +372,7 @@ export function DashboardHome({
                 className="btn-press h-7 px-2.5 rounded-lg bg-raised border border-hairline hover:border-hairline-strong text-[11px] font-medium text-ink-secondary hover:text-ink flex items-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" strokeWidth={1.5} />
-                Next habit
+                Next play
               </button>
             </div>
 
@@ -379,13 +406,13 @@ export function DashboardHome({
           {/* Recent Activity Preview */}
           <section className="rounded-2xl bg-card border border-hairline p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-ink">Recent activity</h2>
+              <h2 className="text-sm font-semibold text-ink">Latest moves</h2>
               <button
                 type="button"
                 onClick={() => onGoTab('expenses')}
                 className="text-xs font-medium text-ink-secondary hover:text-ink surface-transition cursor-pointer"
               >
-                All ledger
+                See all
               </button>
             </div>
 
@@ -418,6 +445,10 @@ export function DashboardHome({
           </section>
         </div>
       </div>
+
+      {wrappedOpen && (
+        <WrappedModal profile={profile} onClose={() => setWrappedOpen(false)} />
+      )}
     </div>
   )
 }

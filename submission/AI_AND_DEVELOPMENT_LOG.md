@@ -12,19 +12,19 @@
 ## 1. Hackathon Guidelines & Judging Criteria Checklist
 | Criterion | Weight | Planned Evidence & How We Meet It | Status |
 | :--- | :---: | :--- | :---: |
-| Problem Understanding | 15% | Grounded in Indian student UPI micro-spend behaviors & behavioral economics biases | In Progress |
-| Innovation & Originality | 20% | Original product concept designed specifically for Grades 11–12 & college students (no pre-built template) | Planned |
-| Use of Technology / AI | 20% | Natural-language expense categorization, recurring leak detection, smart weekly nudges | Planned |
-| Prototype Quality | 20% | Deployed, publicly accessible, working end-to-end web/app prototype | Planned |
-| Design & User Experience | 10% | Clean, mobile-first, low-friction UI built around reducing logging & budgeting anxiety | Planned |
-| Research & Evidence | 10% | Cited fintech & behavioral economics studies (`research/economics_research.md`) | Logged |
+| Problem Understanding | 15% | Grounded in Indian student UPI micro-spend behaviors & behavioral economics biases | Done |
+| Innovation & Originality | 20% | Original **BuckSave** concept with Hairline isometric figures, minimal Gen Z UI & weeks-reveal onboarding | Done |
+| Use of Technology / AI | 20% | Natural-language expense categorization, recurring leak detection, server-side Gemini proxy (`api/coach.ts`) + instant local fallback | Done |
+| Prototype Quality | 20% | Responsive React/TS/Vite web app verified via `oxlint`, `tsc -b`, `vite build`, logic suite & Playwright E2E | Done (pending live deploy URL) |
+| Design & User Experience | 10% | Monochrome black/charcoal/white + single `#4cc38a` accent, Unslop 4px grid, Hairline interactive figures, streamlined onboarding | Done |
+| Research & Evidence | 10% | Cited fintech & behavioral economics studies (`research/economics_research.md`) + LLA 9 habits (`research/core_habits_reference.md`) | Done |
 | Pitch & Communication | 5% | Structured submission PDF + 60–90 second pitch video | Planned |
 
 **Mandatory Submission Deliverables:**
-- [ ] Publicly accessible working prototype link
+- [ ] Publicly accessible working prototype link (live Vercel deploy pending)
 - [ ] One PDF document (Problem understanding, Proposed solution, Research & evidence, Prototype link, AI & Development Log)
 - [ ] Separate 60–90 second pitch video showcasing the solution & key features
-- [ ] Originality compliance (no plagiarism or pre-built projects; full AI tool transparency)
+- [x] Originality compliance (no plagiarism or pre-built projects; full AI tool transparency)
 
 ---
 
@@ -153,3 +153,74 @@
 ### Post-Build — Graphify Repository Map & Git Hygiene
 - Regenerated the Graphify knowledge graph in `graphify-out/` against the completed BuckSave codebase and docs (`README.md`, `research/`, `submission/`, `src/`, `api/`).
 - Added `graphify-out/` to `.gitignore` because `graphify-out/.graphify_root` and report metadata reference local filesystem paths, ensuring `.env.local` and `graphify-out/` remain excluded from git commits.
+
+---
+
+## 7. Revision Pass — Minimal Onboarding & Technical Cleanups
+
+### 12:33 — Onboarding Simplification & Weeks Reveal Animation (`src/components/Onboarding.tsx`)
+- **Footer removed:** Deleted `Saved locally` and `9 habits · zero clutter` footer across all onboarding steps.
+- **Step labels simplified:** Changed `01 / Setup`, `02 / Goal`, and `03 / Reality Check` to `01`, `02`, and `03`.
+- **Step 2 (`Pick what you are saving for`):** Removed estimated ₹ cost text from all 6 preset cards and hid the custom-goal `Parsed goal / Est` preview pill so Step 2 stays purely visual; enlarged goal icons (`w-12 h-12` container, `w-6 h-6` icon) with centered bold labels.
+- **Step 3 (`Weekly spend leak`):** Removed *Time to goal*, *Daily pace*, *Manifesting* header, and the `savings-pillars` Hairline panel so only the **weekly spending leak slider** and **estimated cost** (with adjustable ₹ input) remain.
+- **Step 4 (Dedicated weeks reveal screen):** Clicking `Start [Goal]` plays a smooth, eased counting-up animation (`0` → estimated weeks, `requestAnimationFrame`, `1100ms`, respects `prefers-reduced-motion`) showing **only** the bold week number and `week`/`weeks` label before auto-entering the dashboard after `2200ms` (tap or press Enter/Space to skip immediately).
+
+### 12:33 — Technical Cleanups (`package.json`, `src/App.tsx`, Dev Log)
+- **Scoped lint script (`package.json`):** Updated `"lint"` to `"oxlint src/ api/ vite.config.ts"` so pre-existing `.claude/helpers/*` scripts no longer produce unrelated warnings.
+- **Package rename (`package.json`):** Renamed `"name"` from `"atlas"` to `"bucksave"` for complete brand hygiene.
+- **Route/tab code splitting (`src/App.tsx`):** Converted `ExpensesView`, `LeaksView`, `WeeklyView`, and `CoachView` to `React.lazy` + `Suspense` so `recharts` and secondary tabs split into separate chunks for faster mobile loads.
+- **Checklist updated:** Synced Section 1 status table and originality checkbox with completed build state (remaining open items: live Vercel URL, PDF, and 60–90s pitch video).
+
+### 12:43 — Gen Z Copy Pass & Two-Beat Weeks Reveal Choreography
+- **Two-beat reveal animation (`src/components/Onboarding.tsx`):** Beat 1 counts up `0` → estimated weeks (`1100ms` eased). At `1150ms`, the number block glides smoothly upward (`-translate-y-3.5`) while `"till your {goalLabel} hits"` (or `"drops"` for `≤ 4` weeks) fades and rises cleanly underneath (`3000ms` total auto-enter, tap/click/Enter to skip).
+- **Consistent natural Gen Z voice across every view** (minimal, bold, zero emojis, zero exclamation marks):
+  - `Onboarding.tsx`: `"Yo {firstName}, what's the flex"`, `"Real talk, {firstName}. Weekly burn?"`, `"Gone every week"`, `"Lock in {goalLabel}"`, `"Peep demo"`, `"Or drop your own goal"`.
+  - `DashboardHome.tsx`: `"Yo {firstName} · {goalLabel}"`, `"Week check-in"`, `"Run it"`, `"Stacked so far"`, `"% locked"`, `"Manifested"`, `"Tweak goal"`, `"Quick stash"`, `"No cap, instant"`, `"Playbook"`, `"Next play"`, `"Latest moves"`.
+  - `ExpensesView.tsx`, `LeaksView.tsx`, `WeeklyView.tsx`, `CoachView.tsx`, `presets.ts`, `useBuckSaveStore.ts`: aligned to the same natural Gen Z tone (`"Where it went"`, `"Log it"`, `"Leak Radar"`, `"Lowkey drains that add up"`, `"Skipped it"`, `"Yo {firstName}, weekly check"`, `"Grinding"`, `"Cleared"`, `"Yo {firstName}, talk money"`, `"hype me up"`, `"Cooking"`).
+
+### 12:45 — Nav Reorder & Queued AI Categorizer Bug (Root Cause Found)
+- **Nav reorder (`src/App.tsx`):** Moved **Coach** directly after **Home** (`Home → Coach → Expenses → Leaks → Weekly`) on both laptop sidebar and mobile bottom bar.
+- **Queued for next AI pass (completed below):**
+  - **Root cause found in `src/lib/coachEngine.ts` (`detectCategory`):** Substring matching (`lower.includes('pen')`) caused `"s**pen**t"` in `"200 spent on a doll"` to falsely classify as **`Study`**. Same substring hazard affected `'tea'`, `'bus'`, `'plan'`, etc.
+- **Voice input upgraded (`src/components/VoiceOverlay.tsx`):** Full-screen monochrome reactive orb that smoothly **grows and shrinks in real time** with RMS voice amplitude (`AudioContext` + `AnalyserNode` time-domain waveform) + soft outer echo ring, streaming live speech-to-text transcript right above the orb (`Web Speech API`, `en-IN`). Note: `rea-tool-design` applies to REA CLI/MCP tool contracts rather than UI styling, so this was built as an original BuckSave implementation inspired by modern live voice UIs.
+
+### 12:50 — Smart Categorizer Fix & Personalized Gen Z Coach (`src/lib/coachEngine.ts`, `api/coach.ts`)
+- **Word-boundary regex categorization:** Replaced naive substring `.includes()` with strict `\b...\b` regex patterns + action-verb stripping (`spent`, `paid`, `bought`, `a`, `an`, `the`, etc.) so `"200 spent on a doll"` cleanly logs as **`Doll` · `₹200` · `Fun`** (never `Study`). Added comprehensive student & entertainment keywords (toys, dolls, gifts, movies, gaming, shopping, delivery apps, chai/coffee, transit, subscriptions, study gear).
+- **Personalized, varied Coach replies:** Upgraded `buildCoachReply()` to pull live user context (`firstName`, `goalLabel`, `% locked`, `remaining ₹`, `weeks left`, `weeklySpend` vs `weeklySpendCap`, `streakDays`, `topLeak`) and rotate varied natural Gen Z replies by category and spend tier (tiny impulse vs mid spend vs big buy vs guilt-free fun vs save hype).
+- **Richer Gemini proxy (`api/coach.ts`):** Forwards full live profile + parsed entry summary with a tuned Gen Z friend prompt (`temperature: 0.78`, max 2 crisp sentences, zero emojis, zero exclamation marks) while preserving instant local fallback.
+
+### 13:31 — BuckSave Wrapped (Vibrant Multi-Color Story Player + Particle Canvas + Story Share)
+- **Status:** Built and verified (`src/lib/wrapped.ts`, `src/components/WrappedModal.tsx`, wired into `DashboardHome.tsx` & `WeeklyView.tsx`).
+- **Zero nav clutter:** No dedicated tab — triggers directly from the weekly notification banner on **Home** (`BuckSave Wrapped is ready` / `Play Wrapped`), with a replay button inside **Weekly**.
+- **Vibrant multi-color themes + real-time particle engine:** Per explicit user direction, **BuckSave Wrapped** breaks out of the monochrome app palette with 5 bold gradient themes (cobalt/violet, acid lime/emerald, coral/orange, magenta/rose, midnight/cyan) and a live HTML5 `<canvas>` particle system (`circle`, `pill`, `diamond`, `ring` confetti) that bursts outward on every slide transition and drifts smoothly at 60fps (respecting `prefers-reduced-motion`).
+- **5-Slide Flow:** Intro Hook → Counting-up Total Stacked → Loudest Leak (annualized ₹) → Dynamic Money Persona (`Locked-In Legend`, `Stealth Saver`, `Chai Loyalist`, `Late-Night Snacker`, `Impulse Arc`, `Momentum Builder`) + `🔥` streak → Manifestation Countdown Share Card.
+- **Instagram Story Share (`1080×1920` PNG):** Rendered locally via HTML5 `<canvas>` with vibrant gradient orbs, scattered geometric confetti, stacked ₹, weeks countdown, persona, and `🔥` streak — shares via native **Web Share API** on supported mobile browsers or downloads immediately as PNG on desktop.
+
+### 13:38 — Unified Live Leaks Counter & Sync Fix
+- **Root causes found:**
+  1. `parseMessageEntries()` did not recognize leak/frequency words (`leak`, `daily`, `weekly`, `monthly`, `recurring`, `waste`) as `recurring: true` or strip them from titles, so Coach/Voice leaks didn't match or trigger `detectLeaks()`.
+  2. `profile.subscriptions` logged in **Subs & Bills** were invisible to `detectLeaks()`, `WeeklyView`, `DashboardHome`, and **BuckSave Wrapped**.
+  3. **DashboardHome** and **WeeklyView** had no live leak counter, and **LeaksView** didn't display live `Skipped Nx` counts after tapping `Skipped it`.
+- **Unified fix (`src/lib/coachEngine.ts`, `src/types.ts`, `src/lib/wrapped.ts`, `DashboardHome.tsx`, `WeeklyView.tsx`, `LeaksView.tsx`):**
+  - Added `detectAllLeaks(profile)` merging recurring/repeat/subscription transactions **and** active `sub`/`internet` or `audit` bills (excluding fixed `living` costs unless flagged `Maybe drop`).
+  - Normalized leak keys (punctuation/whitespace) and tracked live `skippedCount` per leak from `"Skipped {title}"` save entries.
+  - Wired `detectAllLeaks(profile)` everywhere: **Home** top stats (`{N} leaks` clickable to Leaks), **Weekly** 3-card summary (`Active leaks` + weekly drain + `N skipped`), **Leaks** (`Skipped Nx` badge + total skipped), **Coach**, and **BuckSave Wrapped**.
+
+### 12:59 — Expenses Cleanup & Streak Indicator
+- **Removed Hairline `ledger-riffle` category cards (`src/components/ExpensesView.tsx`):** Deleted the decorative isometric category-card panel and expanded the Recharts **Spend split** bar chart to full width for cleaner, faster scanning.
+- **Streak badge (`src/components/DashboardHome.tsx`):** Added the fire emoji (`🔥`) directly beside the streak counter and running emoji (`🏃`) beside weekly pace per team request.
+- **Plain-English Playbook (`src/data/presets.ts`):** Removed finance jargon across all 9 habit tips (e.g., replaced `BNPL` with `"buy-now-pay-later and EMIs"`, `"48-hour cool-off"` with `"Sleep on big purchases for 2 days"`, `"Audit unused apps"` with `"Cancel apps and subs you forgot about"`).
+
+### 13:03 — Leaks Tab Fix (`src/lib/coachEngine.ts`, `src/components/LeaksView.tsx`)
+- **Root cause:** `detectLeaks()` only checked `items.length >= 2 || isSub`, ignoring `tx.recurring === true` — so single spends flagged as **Repeat leak** showed *"Clean slate, no leaks yet"*.
+- **Fix:** Updated `detectLeaks()` to surface any spend with `items.length >= 2 || isSub || isRecurring`, normalized multi-space titles, simplified swap tips to plain English, and clarified the empty state in `LeaksView.tsx`.
+
+### 13:04 — Conversational Coach Fix (`src/lib/coachEngine.ts`, `api/coach.ts`)
+- **Root cause:** `parseMessageEntries()` treated numbers inside normal questions/sentences (e.g., `"2 months"`, `"3 tips"`, `"50%"`) as fake expenses and echoed them back, while casual chat fell through to a single repetitive prompt.
+- **Fix:** Added question/small-talk/time-unit guards in `parseMessageEntries()`, added real conversational intents in `buildCoachReply()` (greetings, acknowledgments, spend summaries, affordability checks, feeling broke/stressed, and live-data fallbacks), and instructed Gemini in `api/coach.ts` never to parrot user input verbatim.
+- **Leaks → Coach sync (`src/components/LeaksView.tsx`, `src/App.tsx`):** Tapping `Skipped it` on any leak card now also appends a live Coach confirmation message to `profile.messages` showing the stashed ₹, days shaved off the goal, and updated `% locked`.
+
+### 13:16 — Subs & Bills Tracker (`src/components/SubscriptionsPanel.tsx`, `src/types.ts`, `src/data/presets.ts`, `src/store/useBuckSaveStore.ts`)
+- **Added inside Leaks tab (zero new nav tab):** Dedicated **Subs & Bills** log covering **Subscriptions (`Sub`)**, **Internet (`Internet`)**, and **Hostel / PG / Home bills (`Living`)**.
+- **Flexible billing cycles:** Supports **Monthly**, **Yearly**, and **Custom** intervals (every `N` `days` / `weeks` / `months` — e.g., 28-day mobile recharge or quarterly plan) with automatic `₹/mo` and `₹/yr` normalization.
+- **Audit status & Coach sync:** Mark any bill as **Keep**, **Maybe drop**, or **Dropped**; marking a bill **Dropped** removes it from active burn and posts a celebratory Coach note with the yearly ₹ freed up. Pre-seeded realistic bills in Demo Mode (`Spotify`, `OTT Bundle`, `Mobile Data Pack`, `Hostel / PG`) and hardened `localStorage` normalization for legacy profiles.

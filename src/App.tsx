@@ -1,22 +1,31 @@
-import { useState, type ComponentType } from 'react'
+import { lazy, Suspense, useState, type ComponentType } from 'react'
 import { CalendarCheck2, Flame, Home, MessageSquare, Receipt } from 'lucide-react'
-import { CoachView } from './components/CoachView'
 import { DashboardHome } from './components/DashboardHome'
-import { ExpensesView } from './components/ExpensesView'
-import { LeaksView } from './components/LeaksView'
 import { Onboarding } from './components/Onboarding'
 import { ProfileMenu } from './components/ProfileMenu'
-import { WeeklyView } from './components/WeeklyView'
 import { formatINR } from './data/presets'
 import { useBuckSaveStore } from './store/useBuckSaveStore'
 import type { TabId } from './types'
 
+const ExpensesView = lazy(() =>
+  import('./components/ExpensesView').then((m) => ({ default: m.ExpensesView })),
+)
+const LeaksView = lazy(() =>
+  import('./components/LeaksView').then((m) => ({ default: m.LeaksView })),
+)
+const WeeklyView = lazy(() =>
+  import('./components/WeeklyView').then((m) => ({ default: m.WeeklyView })),
+)
+const CoachView = lazy(() =>
+  import('./components/CoachView').then((m) => ({ default: m.CoachView })),
+)
+
 const NAV_ITEMS: { id: TabId; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { id: 'home', label: 'Home', icon: Home },
+  { id: 'coach', label: 'Coach', icon: MessageSquare },
   { id: 'expenses', label: 'Expenses', icon: Receipt },
   { id: 'leaks', label: 'Leaks', icon: Flame },
   { id: 'weekly', label: 'Weekly', icon: CalendarCheck2 },
-  { id: 'coach', label: 'Coach', icon: MessageSquare },
 ]
 
 export function App() {
@@ -35,6 +44,9 @@ export function App() {
     updateReminders,
     dismissWeeklyBanner,
     completeWeeklyCheckIn,
+    addSubscription,
+    updateSubscription,
+    deleteSubscription,
     deleteProfile,
   } = useBuckSaveStore()
 
@@ -166,35 +178,45 @@ export function App() {
               onGoTab={setTab}
             />
           )}
-          {tab === 'expenses' && (
-            <ExpensesView
-              profile={activeProfile}
-              onAddTransactions={addTransactions}
-              onUpdateTransaction={updateTransaction}
-              onDeleteTransaction={deleteTransaction}
-            />
-          )}
-          {tab === 'leaks' && (
-            <LeaksView
-              profile={activeProfile}
-              onAddTransactions={addTransactions}
-              onGoTab={setTab}
-            />
-          )}
-          {tab === 'weekly' && (
-            <WeeklyView
-              profile={activeProfile}
-              onCompleteCheckIn={completeWeeklyCheckIn}
-              onUpdateReminders={updateReminders}
-            />
-          )}
-          {tab === 'coach' && (
-            <CoachView
-              profile={activeProfile}
-              onAddTransactions={addTransactions}
-              onAppendMessagesToProfile={appendMessagesToProfile}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="py-12 text-center font-mono text-xs text-ink-muted">Loading</div>
+            }
+          >
+            {tab === 'expenses' && (
+              <ExpensesView
+                profile={activeProfile}
+                onAddTransactions={addTransactions}
+                onUpdateTransaction={updateTransaction}
+                onDeleteTransaction={deleteTransaction}
+              />
+            )}
+            {tab === 'leaks' && (
+              <LeaksView
+                profile={activeProfile}
+                onAddTransactions={addTransactions}
+                onAppendMessagesToProfile={appendMessagesToProfile}
+                onAddSubscription={addSubscription}
+                onUpdateSubscription={updateSubscription}
+                onDeleteSubscription={deleteSubscription}
+                onGoTab={setTab}
+              />
+            )}
+            {tab === 'weekly' && (
+              <WeeklyView
+                profile={activeProfile}
+                onCompleteCheckIn={completeWeeklyCheckIn}
+                onUpdateReminders={updateReminders}
+              />
+            )}
+            {tab === 'coach' && (
+              <CoachView
+                profile={activeProfile}
+                onAddTransactions={addTransactions}
+                onAppendMessagesToProfile={appendMessagesToProfile}
+              />
+            )}
+          </Suspense>
         </div>
       </main>
 

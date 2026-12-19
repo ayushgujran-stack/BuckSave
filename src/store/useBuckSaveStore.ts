@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import type {
+  BillKind,
+  BillStatus,
+  BillingCycle,
   ChatMessage,
+  CustomIntervalUnit,
   ExpenseCategory,
   GoalPreset,
   ReminderSettings,
+  SubscriptionItem,
   Transaction,
   UserProfile,
   WeeklyCheckIn,
 } from '../types'
-import { getLocalDateKey, makeDemoTransactions } from '../data/presets'
+import { getLocalDateKey, makeDemoSubscriptions, makeDemoTransactions } from '../data/presets'
 
 const STORAGE_KEY = 'bucksave_profiles_v1'
 const ACTIVE_KEY = 'bucksave_active_id_v1'
@@ -45,7 +50,7 @@ function makeDefaultProfile(input: CreateProfileInput): UserProfile {
   const welcomeMsg: ChatMessage = {
     id: makeId('m'),
     role: 'coach',
-    text: `Hey ${firstName}. Drop what you spend like "140 cold coffee" or "saved 200".`,
+    text: `Yo ${firstName}. Drop what you spent like "140 cold coffee" or "saved 200".`,
     tag: 'Ready',
     kind: 'tip',
     timestamp: new Date().toISOString(),
@@ -71,6 +76,7 @@ function makeDefaultProfile(input: CreateProfileInput): UserProfile {
       time: '19:00',
     },
     weeklyCheckIns: [],
+    subscriptions: input.isDemo ? makeDemoSubscriptions() : [],
     createdAt: new Date().toISOString(),
   }
 }
@@ -162,6 +168,48 @@ function normalizeMessage(raw: unknown, fallbackDate: string): ChatMessage | nul
   }
 }
 
+const VALID_BILL_KINDS = new Set<BillKind>(['sub', 'internet', 'living'])
+const VALID_BILL_CYCLES = new Set<BillingCycle>(['monthly', 'yearly', 'custom'])
+const VALID_BILL_UNITS = new Set<CustomIntervalUnit>(['days', 'weeks', 'months'])
+const VALID_BILL_STATUSES = new Set<BillStatus>(['keep', 'audit', 'dropped'])
+
+function normalizeSubscription(raw: unknown, fallbackDate: string): SubscriptionItem | null {
+  if (!isPlainRecord(raw)) return null
+  if (typeof raw.name !== 'string' || !raw.name.trim()) return null
+  const amount = posNum(raw.amount, 0, 1)
+  if (amount <= 0) return null
+  const kind: BillKind =
+    typeof raw.kind === 'string' && VALID_BILL_KINDS.has(raw.kind as BillKind)
+      ? (raw.kind as BillKind)
+      : 'sub'
+  const cycle: BillingCycle =
+    typeof raw.cycle === 'string' && VALID_BILL_CYCLES.has(raw.cycle as BillingCycle)
+      ? (raw.cycle as BillingCycle)
+      : 'monthly'
+  const customUnit: CustomIntervalUnit | undefined =
+    typeof raw.customUnit === 'string' && VALID_BILL_UNITS.has(raw.customUnit as CustomIntervalUnit)
+      ? (raw.customUnit as CustomIntervalUnit)
+      : cycle === 'custom'
+      ? 'months'
+      : undefined
+  const status: BillStatus =
+    typeof raw.status === 'string' && VALID_BILL_STATUSES.has(raw.status as BillStatus)
+      ? (raw.status as BillStatus)
+      : 'keep'
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId('sub'),
+    name: raw.name.trim(),
+    amount,
+    kind,
+    cycle,
+    ...(cycle === 'custom' ? { customEvery: Math.max(1, Math.floor(posNum(raw.customEvery, 1, 1))) } : {}),
+    ...(customUnit ? { customUnit } : {}),
+    status,
+    ...(typeof raw.note === 'string' && raw.note.trim() ? { note: raw.note.trim() } : {}),
+    createdAt: typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : fallbackDate,
+  }
+}
+
 function normalizeCheckIn(raw: unknown, fallbackDate: string): WeeklyCheckIn | null {
   if (!isPlainRecord(raw)) return null
   if (typeof raw.weekKey !== 'string' || !raw.weekKey) return null
@@ -215,6 +263,12 @@ function normalizeProfile(raw: unknown): UserProfile | null {
         .filter((c): c is WeeklyCheckIn => c !== null)
     : []
 
+  const subscriptions = Array.isArray(raw.subscriptions)
+    ? raw.subscriptions
+        .map((s) => normalizeSubscription(s, createdAt))
+        .filter((s): s is SubscriptionItem => s !== null)
+    : []
+
   return {
     id: raw.id.trim(),
     name: raw.name.trim(),
@@ -234,6 +288,7 @@ function normalizeProfile(raw: unknown): UserProfile | null {
     createdAt,
     ...(typeof raw.lastSaveDate === 'string' ? { lastSaveDate: raw.lastSaveDate } : {}),
     weeklyCheckIns,
+    subscriptions,
   }
 }
 
@@ -494,6 +549,49 @@ export function useBuckSaveStore() {
     })
   }
 
+  const addSubscription = (item: Omit<SubscriptionItem, 'id' | 'createdAt'>) => {
+    const cleanName = item.name.trim()
+    const amt = Math.round(item.amount)
+    if (!cleanName || !Number.isFinite(amt) || amt <= 0) return
+    const created: SubscriptionItem = {
+      ...item,
+      id: makeId('sub'),
+      name: cleanName,
+      amount: amt,
+      ...(item.cycle === 'custom'
+        ? {
+            customEvery: Math.max(1, Math.round(item.customEvery || 1)),
+            customUnit: item.customUnit || 'months',
+          }
+        : {}),
+      note: item.note?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    }
+    updateActive((p) => ({
+      ...p,
+      subscriptions: [created, ...(p.subscriptions || [])],
+    }))
+  }
+
+  const updateSubscription = (
+    subId: string,
+    patch: Partial<Omit<SubscriptionItem, 'id' | 'createdAt'>>
+  ) => {
+    updateActive((p) => ({
+      ...p,
+      subscriptions: (p.subscriptions || []).map((s) =>
+        s.id === subId ? { ...s, ...patch } : s
+      ),
+    }))
+  }
+
+  const deleteSubscription = (subId: string) => {
+    updateActive((p) => ({
+      ...p,
+      subscriptions: (p.subscriptions || []).filter((s) => s.id !== subId),
+    }))
+  }
+
   const deleteProfile = (id: string) => {
     setProfiles((prev) => prev.filter((p) => p.id !== id))
     if (activeId === id) setActiveId(null)
@@ -515,6 +613,9 @@ export function useBuckSaveStore() {
     updateReminders,
     dismissWeeklyBanner,
     completeWeeklyCheckIn,
+    addSubscription,
+    updateSubscription,
+    deleteSubscription,
     deleteProfile,
   }
 }

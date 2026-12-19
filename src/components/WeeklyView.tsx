@@ -1,7 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Bell, CalendarCheck2, Check } from 'lucide-react'
+import { Bell, CalendarCheck2, Check, Flame, Sparkles } from 'lucide-react'
 import { LLA_HABIT_TIPS, formatINR, getIsoWeekKey } from '../data/presets'
+import { detectAllLeaks } from '../lib/coachEngine'
 import type { ReminderSettings, UserProfile } from '../types'
+import { WrappedModal } from './WrappedModal'
 
 interface Props {
   profile: UserProfile
@@ -25,22 +27,30 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime()
   })
 
-  const { spentThisWeek, savedThisWeek } = useMemo(() => {
+  const { spentThisWeek, savedThisWeek, skippedThisWeek } = useMemo(() => {
     let spent = 0
     let saved = 0
+    let skipped = 0
     for (const tx of profile.transactions) {
       if (new Date(tx.date).getTime() >= windowStart) {
         if (tx.type === 'spend') spent += tx.amount
-        else saved += tx.amount
+        else {
+          saved += tx.amount
+          if (/^skipped\b/i.test(tx.title.trim())) skipped += 1
+        }
       }
     }
-    return { spentThisWeek: spent, savedThisWeek: saved }
+    return { spentThisWeek: spent, savedThisWeek: saved, skippedThisWeek: skipped }
   }, [profile.transactions, windowStart])
+
+  const leaks = useMemo(() => detectAllLeaks(profile), [profile])
+  const weeklyLeakDrain = leaks.reduce((sum, l) => sum + l.weeklyAvg, 0)
 
   const [extraSaved, setExtraSaved] = useState('')
   const [habitNum, setHabitNum] = useState<number>(2)
   const [note, setNote] = useState('')
   const [justSubmitted, setJustSubmitted] = useState(false)
+  const [wrappedOpen, setWrappedOpen] = useState(false)
 
   const selectedHabit = LLA_HABIT_TIPS.find((h) => h.num === habitNum) || LLA_HABIT_TIPS[0]
   const alreadyCheckedIn = profile.reminders.lastCheckInWeek === currentWeek
@@ -71,16 +81,23 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
         <div className="space-y-1">
           <p className="font-mono text-xs text-ink-muted">Weekly Pulse · {currentWeek}</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink">
-            {firstName}'s Weekly Check-in
+            Yo {firstName}, weekly check
           </h1>
         </div>
-        <div className="text-xs font-mono text-ink-muted">
-          Rolling 7-day window
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setWrappedOpen(true)}
+            className="btn-press h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
+            Play BuckSave Wrapped
+          </button>
         </div>
       </div>
 
       {/* Rolling 7-day Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div
           className={`rounded-2xl bg-card border p-5 space-y-2 ${
             overCap ? 'border-ink' : 'border-hairline'
@@ -95,7 +112,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
                   : 'border-hairline text-ink-secondary bg-raised'
               }`}
             >
-              {overCap ? 'Over cap' : 'Inside cap'}
+              {overCap ? 'Over cap' : 'On track'}
             </span>
           </div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-ink">
@@ -116,13 +133,31 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
                   : 'bg-raised text-ink-secondary border border-hairline'
               }`}
             >
-              {hitSaveTarget ? 'Target hit' : 'In progress'}
+              {hitSaveTarget ? 'Cleared' : 'Grinding'}
             </span>
           </div>
           <div className="text-2xl font-semibold font-mono tabular-nums text-accent">
             {formatINR(savedThisWeek)}
             <span className="text-xs font-normal text-ink-muted ml-2">
               / {formatINR(profile.weeklySaveTarget)} target
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-card border border-hairline p-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-mono text-ink-muted flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 text-ink-muted" strokeWidth={1.5} />
+              Active leaks
+            </span>
+            <span className="px-2 py-0.5 rounded-md font-mono text-[11px] bg-raised text-ink-secondary border border-hairline tabular-nums">
+              {skippedThisWeek} skipped
+            </span>
+          </div>
+          <div className="text-2xl font-semibold font-mono tabular-nums text-ink">
+            {leaks.length}
+            <span className="text-xs font-normal text-ink-muted ml-2">
+              · {formatINR(weeklyLeakDrain)}/wk
             </span>
           </div>
         </div>
@@ -206,7 +241,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
               className="btn-press h-10 px-5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center gap-2 cursor-pointer"
             >
               <Check className="w-4 h-4" strokeWidth={1.5} />
-              Complete week {currentWeek} check-in
+              Lock week {currentWeek}
             </button>
           </form>
         </section>
@@ -318,6 +353,10 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
           </div>
         )}
       </section>
+
+      {wrappedOpen && (
+        <WrappedModal profile={profile} onClose={() => setWrappedOpen(false)} />
+      )}
     </div>
   )
 }

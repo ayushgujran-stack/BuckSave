@@ -1,26 +1,70 @@
 import type { DetectedLeak, ExpenseCategory, Transaction, UserProfile } from '../types'
-import { LLA_HABIT_TIPS, formatINR } from '../data/presets'
+import { LLA_HABIT_TIPS, formatINR, getBillYearlyCost } from '../data/presets'
 
 export interface ParsedEntry {
   title: string
   amount: number
   category: ExpenseCategory
   type: 'spend' | 'save'
+  recurring?: boolean
 }
 
-const CATEGORY_RULES: { category: ExpenseCategory; words: string[] }[] = [
-  { category: 'Delivery', words: ['swiggy', 'zomato', 'delivery', 'pizza', 'burger', 'momos', 'late night', 'order'] },
-  { category: 'Food & Chai', words: ['chai', 'coffee', 'tea', 'snack', 'canteen', 'cafe', 'maggi', 'bun', 'food', 'lunch', 'breakfast', 'drink', 'juice'] },
-  { category: 'Commute', words: ['auto', 'uber', 'ola', 'rapido', 'metro', 'bus', 'train', 'cab', 'petrol', 'fuel', 'rickshaw'] },
-  { category: 'Subscriptions', words: ['netflix', 'spotify', 'prime', 'hotstar', 'subscription', 'ott', 'icloud', 'youtube', 'plan', 'renewal'] },
-  { category: 'Study', words: ['print', 'xerox', 'notes', 'book', 'pen', 'stationery', 'course', 'coaching', 'exam', 'class'] },
-  { category: 'Fun', words: ['movie', 'game', 'concert', 'party', 'mall', 'clothes', 'shoe', 'sneaker', 'outing', 'fest', 'bgmi', 'valorant'] },
+const CATEGORY_RULES: { category: ExpenseCategory; patterns: RegExp[] }[] = [
+  {
+    category: 'Delivery',
+    patterns: [
+      /\b(swiggy|zomato|blinkit|zepto|instamart|dunzo|delivery|deliver|order|ordered|takeout|takeaway|dominos|pizza|burger|momos|biryani|fries|kfc|mcd|mcdonalds|subway)\b/i,
+      /\blate[\s-]?night\b/i,
+    ],
+  },
+  {
+    category: 'Food & Chai',
+    patterns: [
+      /\b(chai|tea|coffee|cold coffee|latte|matcha|boba|shake|smoothie|juice|soda|drink|canteen|cafe|cafeteria|snack|snacks|maggi|bun|puff|samosa|vada\s?pav|dosa|idli|food|lunch|dinner|breakfast|brunch|meal|mess|tiffin|ice\s?cream|cake|chocolate|cookies|biscuit|chips)\b/i,
+    ],
+  },
+  {
+    category: 'Commute',
+    patterns: [
+      /\b(auto|rickshaw|uber|ola|rapido|metro|bus|train|local|cab|taxi|ride|petrol|diesel|fuel|parking|toll|fare|pass|commute|travel)\b/i,
+    ],
+  },
+  {
+    category: 'Subscriptions',
+    patterns: [
+      /\b(netflix|spotify|prime|hotstar|jio\s?cinema|disney|youtube\s?premium|icloud|apple\s?music|chatgpt|claude|subscription|subscriptions|sub|subs|ott|membership|plan|renewal|renew|recharge|wifi|data\s?pack)\b/i,
+    ],
+  },
+  {
+    category: 'Study',
+    patterns: [
+      /\b(print|prints|printout|printouts|xerox|photocopy|notes|notebook|book|books|textbook|pen|pens|pencil|pencils|stationery|highlighter|folder|course|tuition|coaching|exam|fees|fee|tuition\s?fee|library|lab|class|workshop)\b/i,
+    ],
+  },
+  {
+    category: 'Fun',
+    patterns: [
+      /\b(doll|dolls|toy|toys|plushie|plush|lego|figurine|collectible|gift|gifts|present|flower|flowers|movie|movies|cinema|pvr|inox|concert|fest|show|event|party|club|arcade|bowling|game|games|gaming|steam|ps5|bgmi|valorant|mall|shop|shopping|clothes|shirt|tshirt|hoodie|jeans|shoe|shoes|sneaker|sneakers|cap|bag|watch|accessory|accessories|makeup|skincare|perfume|haircut|salon|outing|hangout|date|trip|fun|entertainment)\b/i,
+    ],
+  },
 ]
 
+function stripActionVerbs(text: string): string {
+  return text
+    .replace(
+      /\b(spent|paid|bought|purchased|wasted|waste|leaked|leak|recurring|repeat|repeating|daily|every\s+day|weekly|every\s+week|monthly|every\s+month|for|on|got|saved|save|banked|stashed|skipped|kept|put\s+aside|a|an|the|my|some|rs|inr|rupees|bucks)\b/gi,
+      ' '
+    )
+    .replace(/₹/g, ' ')
+    .replace(/[.,!?]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function detectCategory(text: string): ExpenseCategory {
-  const lower = text.toLowerCase()
+  const cleaned = stripActionVerbs(text)
   for (const rule of CATEGORY_RULES) {
-    if (rule.words.some((w) => lower.includes(w))) {
+    if (rule.patterns.some((re) => re.test(cleaned))) {
       return rule.category
     }
   }
@@ -28,7 +72,28 @@ export function detectCategory(text: string): ExpenseCategory {
 }
 
 export function parseMessageEntries(input: string): ParsedEntry[] {
-  const parts = input
+  const trimmed = input.trim()
+  const lowerAll = trimmed.toLowerCase()
+
+  // Don't treat conversational questions or pure tip/time requests as expenses
+  const isQuestion =
+    trimmed.endsWith('?') ||
+    /^(how|what|why|when|where|who|can|should|could|would|do|does|did|is|are|will|tell|show|give|help|explain)\b/i.test(
+      lowerAll
+    )
+  const hasExplicitMoneyAction =
+    /\b(spent|paid|bought|purchased|wasted|waste|leaked|leak|saved|save|banked|stashed|skipped|logged|log|cost|got|recurring)\b/i.test(
+      lowerAll
+    ) || /(?:₹|\brs\.?|\binr\b|\bbucks\b)/i.test(lowerAll)
+
+  if (isQuestion && !hasExplicitMoneyAction) return []
+
+  // Skip bare greetings / small talk
+  if (/^(hi|hey|hello|yo|sup|heyy|hii|thanks|thank you|thx|ok|okay|cool|nice|gm|gn|bye)\b[.!]*$/i.test(lowerAll)) {
+    return []
+  }
+
+  const parts = trimmed
     .split(/\s*(?:,|&|\band\b|\+)\s*/i)
     .map((p) => p.trim())
     .filter(Boolean)
@@ -36,31 +101,56 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
   const entries: ParsedEntry[] = []
 
   for (const part of parts) {
+    // Reject numbers tied to time, duration, dates, percentages, or counts (e.g. "2 months", "3 tips", "7 am", "50%")
+    if (
+      /\b\d+\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|x|%|percent)\b/i.test(
+        part
+      )
+    ) {
+      continue
+    }
+
     const match = part.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d[\d,]*)/i)
     if (!match) continue
     const amount = Number(match[1].replace(/,/g, ''))
     if (!amount || amount <= 0) continue
 
     const lower = part.toLowerCase()
-    const isSave = /(saved|save|banked|stashed|skipped|kept|put aside)/i.test(lower)
+    const isSave = /\b(saved|save|banked|stashed|skipped|kept|put\s+aside)\b/i.test(lower)
+    const isRecurring =
+      !isSave &&
+      /\b(leak|leaked|waste|wasted|recurring|repeat|repeating|daily|every\s+day|weekly|every\s+week|monthly|every\s+month)\b/i.test(
+        lower
+      )
+    const hasCurrencyOrVerb =
+      isSave ||
+      isRecurring ||
+      /\b(spent|paid|bought|purchased|cost|got|for|on)\b/i.test(lower) ||
+      /(?:₹|\brs\.?|\binr\b|\bbucks\b)/i.test(lower)
 
-    const rawTitle = part
-      .replace(match[0], '')
-      .replace(/\b(spent|paid|bought|for|on|got|saved|save|banked|stashed|rs|inr|₹|rupees)\b/gi, '')
-      .replace(/\s+/g, ' ')
-      .trim()
+    const withoutAmount = part.replace(match[0], ' ')
+    const rawTitle = stripActionVerbs(withoutAmount)
+
+    // For short log format like "140 cold coffee" require an item word AND amount >= 5
+    if (!hasCurrencyOrVerb && (!rawTitle || amount < 5)) continue
+    // Reject long conversational sentences without explicit spend/save verb or currency symbol
+    const wordCount = part.split(/\s+/).length
+    if (!hasCurrencyOrVerb && wordCount > 5) continue
 
     const title = rawTitle
       ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1)
       : isSave
       ? 'Quick save'
+      : isRecurring
+      ? 'Recurring leak'
       : 'Expense'
 
     entries.push({
       title,
       amount,
-      category: isSave ? 'Savings' : detectCategory(part),
+      category: isSave ? 'Savings' : detectCategory(withoutAmount),
       type: isSave ? 'save' : 'spend',
+      ...(isRecurring ? { recurring: true } : {}),
     })
   }
 
@@ -88,24 +178,34 @@ export function compoundValue(monthlyAmount: number, years: number, annualRate =
   return Math.round(monthlyAmount * ((Math.pow(1 + r, n) - 1) / r))
 }
 
+function normalizeLeakKey(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function detectLeaks(transactions: Transaction[], goalTarget: number): DetectedLeak[] {
   const spendTx = transactions.filter((t) => t.type === 'spend')
+  const saveTx = transactions.filter((t) => t.type === 'save')
   const grouped = new Map<string, Transaction[]>()
 
   for (const tx of spendTx) {
-    const key = tx.title.toLowerCase().trim()
+    const key = normalizeLeakKey(tx.title)
+    if (!key) continue
     const list = grouped.get(key) || []
     list.push(tx)
     grouped.set(key, list)
   }
 
   const swapMap: Record<ExpenseCategory, { tip: string; habit: string }> = {
-    'Food & Chai': { tip: 'Cut 2 runs/week or make it at home', habit: 'Habit 3' },
-    Delivery: { tip: 'Swap late orders for hostel/home stash', habit: 'Habit 8' },
-    Subscriptions: { tip: 'Share family plan or pause unused apps', habit: 'Habit 3' },
-    Commute: { tip: 'Split rides or switch to a weekly pass', habit: 'Habit 7' },
+    'Food & Chai': { tip: 'Skip 2 runs a week or make it at home', habit: 'Habit 3' },
+    Delivery: { tip: 'Keep easy snacks around instead of late orders', habit: 'Habit 8' },
+    Subscriptions: { tip: 'Split a family plan or cancel unused apps', habit: 'Habit 3' },
+    Commute: { tip: 'Split rides or grab a weekly pass', habit: 'Habit 7' },
     Study: { tip: 'Buy packs once a month instead of daily', habit: 'Habit 7' },
-    Fun: { tip: 'Wait 48 hours before impulse buys', habit: 'Habit 5' },
+    Fun: { tip: 'Sleep on impulse buys for 2 days', habit: 'Habit 5' },
     Savings: { tip: 'Keep going', habit: 'Habit 6' },
   }
 
@@ -113,13 +213,18 @@ export function detectLeaks(transactions: Transaction[], goalTarget: number): De
 
   grouped.forEach((items, key) => {
     const isSub = items.some((i) => i.category === 'Subscriptions')
-    if (items.length >= 2 || isSub) {
+    const isRecurring = items.some((i) => Boolean(i.recurring))
+    if (items.length >= 2 || isSub || isRecurring) {
       const total = items.reduce((s, i) => s + i.amount, 0)
       const unitAmount = Math.max(1, Math.round(total / items.length))
       const weeklyAvg = isSub ? Math.round((total * 12) / 52) : total
       const yearlyCost = weeklyAvg * 52
       const cat = items[0].category
       const swap = swapMap[cat]
+      const skippedPrefix = `skipped ${key}`
+      const skippedCount = saveTx.filter((t) =>
+        normalizeLeakKey(t.title).startsWith(skippedPrefix)
+      ).length
 
       leaks.push({
         id: `leak-${key}`,
@@ -132,11 +237,73 @@ export function detectLeaks(transactions: Transaction[], goalTarget: number): De
         pctOfGoal: goalTarget > 0 ? Math.min(100, Math.round((yearlyCost / goalTarget) * 100)) : 0,
         swapTip: swap.tip,
         habitRef: swap.habit,
+        skippedCount,
+        source: 'spend',
       })
     }
   })
 
-  return leaks.sort((a, b) => b.yearlyCost - a.yearlyCost).slice(0, 6)
+  return leaks.sort((a, b) => b.yearlyCost - a.yearlyCost).slice(0, 8)
+}
+
+/**
+ * Unified leak radar across BOTH transactions (repeat / recurring / subscription spends)
+ * AND active subscriptions/maybe-drop bills logged in Subs & Bills.
+ */
+export function detectAllLeaks(profile: UserProfile): DetectedLeak[] {
+  const fromTx = detectLeaks(profile.transactions, profile.goalTarget)
+  const existingKeys = new Set(fromTx.map((l) => normalizeLeakKey(l.title)))
+  const saveTx = profile.transactions.filter((t) => t.type === 'save')
+
+  const fromSubs: DetectedLeak[] = []
+  for (const sub of profile.subscriptions || []) {
+    if (sub.status === 'dropped') continue
+    // Fixed living costs (rent/PG) aren't leaks unless user explicitly flags "Maybe drop"
+    if (sub.kind === 'living' && sub.status !== 'audit') continue
+
+    const key = normalizeLeakKey(sub.name)
+    if (!key || existingKeys.has(key)) continue
+    existingKeys.add(key)
+
+    const yearlyCost = getBillYearlyCost(sub)
+    const weeklyAvg = Math.max(1, Math.round(yearlyCost / 52))
+    const skippedCount = saveTx.filter((t) =>
+      normalizeLeakKey(t.title).startsWith(`skipped ${key}`)
+    ).length
+
+    fromSubs.push({
+      id: `leak-sub-${sub.id}`,
+      title: sub.name,
+      category: sub.kind === 'sub' ? 'Subscriptions' : sub.kind === 'internet' ? 'Subscriptions' : 'Fun',
+      count: 1,
+      unitAmount: Math.max(1, Math.round(sub.amount)),
+      weeklyAvg,
+      yearlyCost,
+      pctOfGoal:
+        profile.goalTarget > 0 ? Math.min(100, Math.round((yearlyCost / profile.goalTarget) * 100)) : 0,
+      swapTip:
+        sub.status === 'audit'
+          ? 'Flagged to review — cancel if unused this month'
+          : 'Check if you still use it or split a family plan',
+      habitRef: 'Habit 3',
+      skippedCount,
+      source: 'sub',
+    })
+  }
+
+  return [...fromTx, ...fromSubs].sort((a, b) => b.yearlyCost - a.yearlyCost).slice(0, 8)
+}
+
+function getRollingWeekSpend(transactions: Transaction[]): number {
+  const now = new Date()
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime()
+  return transactions
+    .filter((t) => t.type === 'spend' && new Date(t.date).getTime() >= start)
+    .reduce((sum, t) => sum + t.amount, 0)
+}
+
+function pick<T>(arr: T[], seed: number): T {
+  return arr[Math.abs(seed) % arr.length]
 }
 
 export function buildCoachReply(
@@ -144,84 +311,152 @@ export function buildCoachReply(
   entries: ParsedEntry[],
   rawInput: string
 ): { text: string; tag?: string; amount?: number; kind: 'spend' | 'save' | 'tip' } {
-  const firstName = profile.name.split(' ')[0] || 'friend'
+  const firstName = profile.name.split(' ')[0] || 'bro'
+  const seed = profile.messages.length + rawInput.length
+  const { remaining, weeks, pct } = getTimeline(
+    profile.goalTarget,
+    profile.savedTotal,
+    profile.weeklySaveTarget
+  )
+  const weekSpend = getRollingWeekSpend(profile.transactions)
+  const capPct = profile.weeklySpendCap > 0 ? Math.round((weekSpend / profile.weeklySpendCap) * 100) : 0
+  const leaks = detectAllLeaks(profile)
 
   if (entries.length === 0) {
-    const lower = rawInput.toLowerCase()
+    const lower = rawInput.toLowerCase().trim()
+    const capLeft = Math.max(0, profile.weeklySpendCap - weekSpend)
+
+    // Greetings
+    if (/^(hi|hey|hello|yo|sup|heyy|hii|gm|gn|whats\s?up|what's\s?up)\b/i.test(lower)) {
+      const greetings = [
+        `Yo ${firstName}. ${profile.goalLabel} is ${pct}% locked — what did your wallet do today.`,
+        `Hey ${firstName}. Sitting on a ${profile.streakDays}d streak right now. Talk to me.`,
+        `What is good, ${firstName}. You got ${formatINR(capLeft)} left in this week's cap.`,
+      ]
+      return { text: pick(greetings, seed), tag: 'Coach', kind: 'tip' }
+    }
+
+    // How are you / vibe check / thanks / ack
+    if (/(how are you|how r u|how's it going|what can you do|who are you)/i.test(lower)) {
+      return {
+        text: `Locked in, ${firstName}. I track your spends, catch repeat leaks, and keep ${profile.goalLabel} (${weeks} wks away) on schedule. Ask me anything about your money.`,
+        tag: 'Coach',
+        kind: 'tip',
+      }
+    }
+    if (/^(thanks|thank you|thx|ty|nice|cool|ok|okay|got it|bet)\b/i.test(lower)) {
+      const acks = [
+        `Always, ${firstName}. Keep that ${profile.streakDays}d streak breathing.`,
+        `Say less, ${firstName}. I am right here whenever you spend or stash.`,
+      ]
+      return { text: pick(acks, seed), tag: 'Coach', kind: 'tip' }
+    }
+
+    // Spend summary / "where did my money go"
+    if (/(how much.*spen|total.*spen|where.*money|summary|my stats|this week|week spend)/i.test(lower)) {
+      const topLine = leaks.length > 0 ? ` Loudest repeat: ${leaks[0].title} (${formatINR(leaks[0].yearlyCost)}/yr).` : ''
+      return {
+        text: `This week you spent ${formatINR(weekSpend)} out of ${formatINR(profile.weeklySpendCap)} (${capPct}%).${topLine}`,
+        tag: 'Summary',
+        kind: 'tip',
+      }
+    }
+
+    // Affordability / "should I buy" / "can I buy"
+    if (/(can i buy|should i buy|worth it|should i spend|can i afford|buy or skip)/i.test(lower)) {
+      const verdict =
+        capLeft <= 0
+          ? `Real talk ${firstName}, you are already over this week's cap. Sleep on it for 2 days.`
+          : `You have ${formatINR(capLeft)} left in this week's cap. If you still want it in 2 days, go for it — else bank it for ${profile.goalLabel}.`
+      return { text: verdict, tag: 'Habit 5', kind: 'tip' }
+    }
+
+    // Feeling broke / stressed / struggling / advice
+    if (/(broke|no money|stress|hard to save|cant save|can't save|overspent|help|advice|what should i do|save more)/i.test(lower)) {
+      const move =
+        leaks.length > 0
+          ? `Skip ${leaks[0].title} once this week and pocket ${formatINR(leaks[0].unitAmount)}.`
+          : `Start tiny — stash ₹50 today and keep the streak alive.`
+      return {
+        text: `Deep breath, ${firstName}. You do not need to fix everything today. ${move}`,
+        tag: 'Reset',
+        kind: 'tip',
+      }
+    }
+
     if (lower.includes('leak') || lower.includes('waste') || lower.includes('sub') || lower.includes('cut')) {
-      const leaks = detectLeaks(profile.transactions, profile.goalTarget)
       if (leaks.length > 0) {
+        const top = leaks[0]
         return {
-          text: `Top leak right now: ${leaks[0].title} (${formatINR(leaks[0].yearlyCost)}/yr). ${leaks[0].swapTip}.`,
-          tag: leaks[0].habitRef,
+          text: `${firstName}, your loudest drain is ${top.title} — lowkey burning ${formatINR(top.yearlyCost)}/yr (${top.pctOfGoal}% of ${profile.goalLabel}). ${top.swapTip}.`,
+          tag: top.habitRef,
           kind: 'tip',
         }
       }
       return {
-        text: `No repeat leaks detected yet, ${firstName}. Log a few daily spends so recurring patterns surface.`,
+        text: `Clean radar so far, ${firstName}. Drop a few daily spends and I will call out the repeats.`,
         tag: 'Habit 2',
         kind: 'tip',
       }
     }
     if (lower.includes('bnpl') || lower.includes('borrow') || lower.includes('emi') || lower.includes('pay later')) {
       const h = LLA_HABIT_TIPS[0]
-      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+      return { text: `${firstName}, ${h.title.toLowerCase()}. ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
     }
     if (lower.includes('record') || lower.includes('track') || lower.includes('ledger') || lower.includes('receipt')) {
       const h = LLA_HABIT_TIPS[3]
-      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+      return { text: `${firstName}, ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
     }
     if (lower.includes('big') || lower.includes('48') || lower.includes('cool') || lower.includes('impulse')) {
       const h = LLA_HABIT_TIPS[4]
-      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+      return { text: `Pause rule for ${firstName}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
     }
     if (lower.includes('invest') || lower.includes('compound') || lower.includes('grow')) {
       const h = LLA_HABIT_TIPS[5]
       const projected = compoundValue(profile.weeklySaveTarget * 4, 3)
       return {
-        text: `${h.title}: ${h.line} At ${formatINR(profile.weeklySaveTarget)}/wk, 3 years at 8% reaches ${formatINR(projected)}.`,
+        text: `${firstName}, ${formatINR(profile.weeklySaveTarget)}/wk compounded at 8% hits ${formatINR(projected)} in 3 yrs. Time is the real cheat code.`,
         tag: `Habit ${h.num}`,
         kind: 'tip',
       }
     }
     if (lower.includes('bulk') || lower.includes('pack') || lower.includes('pass') || lower.includes('commute')) {
       const h = LLA_HABIT_TIPS[6]
-      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+      return { text: `Pro move, ${firstName}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
     }
     if (lower.includes('health') || lower.includes('junk') || lower.includes('late') || lower.includes('swiggy') || lower.includes('zomato')) {
       const h = LLA_HABIT_TIPS[7]
-      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+      return { text: `Real talk, ${firstName}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
     }
     if (lower.includes('habit') || lower.includes('learn') || lower.includes('tip')) {
-      const idx = profile.messages.length % LLA_HABIT_TIPS.length
-      const h = LLA_HABIT_TIPS[idx]
+      const h = LLA_HABIT_TIPS[seed % LLA_HABIT_TIPS.length]
       return {
-        text: `Habit ${h.num} (${h.title}): ${h.line}`,
+        text: `Play ${h.num} (${h.title}), ${firstName}: ${h.line}`,
         tag: `Habit ${h.num}`,
         kind: 'tip',
       }
     }
     if (lower.includes('goal') || lower.includes('eta') || lower.includes('how long') || lower.includes('left')) {
-      const { remaining, weeks, pct } = getTimeline(profile.goalTarget, profile.savedTotal, profile.weeklySaveTarget)
       return {
-        text: `${firstName}, ${profile.goalLabel} is at ${pct}% (${formatINR(remaining)} left). At ${formatINR(profile.weeklySaveTarget)}/wk, that is ~${weeks} wks.`,
+        text: `Yo ${firstName}, ${profile.goalLabel} is ${pct}% locked (${formatINR(remaining)} to go). Stay on ${formatINR(profile.weeklySaveTarget)}/wk and it hits in ~${weeks} wks.`,
         tag: 'Goal',
         kind: 'tip',
       }
     }
-    if (lower.includes('motivat') || lower.includes('worth') || lower.includes('small') || lower.includes('streak')) {
-      const { weeks } = getTimeline(profile.goalTarget, profile.savedTotal, profile.weeklySaveTarget)
-      return {
-        text: `${firstName}, ₹50/day sounds tiny. Over a year it is ₹18,250. Stay on pace and ${profile.goalLabel} hits in ~${weeks} wks.`,
-        tag: 'Mindset',
-        kind: 'tip',
-      }
+    if (lower.includes('motivat') || lower.includes('hype') || lower.includes('worth') || lower.includes('small') || lower.includes('streak')) {
+      const hypeLines = [
+        `${firstName}, ${profile.streakDays}d streak and ${pct}% locked on ${profile.goalLabel}. Boring wins stack way harder than luck.`,
+        `Real talk ${firstName}: ₹50/day feels invisible until it becomes ₹18,250 a year. Only ${weeks} wks till ${profile.goalLabel} hits.`,
+        `Most people talk about saving, ${firstName}. You are actually logging the numbers with ${formatINR(remaining)} left to ${profile.goalLabel}. Keep cooking.`,
+      ]
+      return { text: pick(hypeLines, seed), tag: 'Mindset', kind: 'tip' }
     }
-    return {
-      text: `Got it, ${firstName}. Try typing "140 cold coffee" or "saved 200" and I will track it instantly.`,
-      tag: 'Coach',
-      kind: 'tip',
-    }
+
+    const fallbackLines = [
+      `I hear you, ${firstName}. Right now ${profile.goalLabel} is ${pct}% locked (${formatINR(capLeft)} left in this week's cap). Ask about your leaks, this week's spend, or whether a buy is worth it.`,
+      `Fair point, ${firstName}. Quick snapshot: ${formatINR(weekSpend)} spent this week and ${weeks} wks to ${profile.goalLabel}. Want a swap idea or a quick check-in.`,
+    ]
+    return { text: pick(fallbackLines, seed), tag: 'Coach', kind: 'tip' }
   }
 
   const totalAmount = entries.reduce((s, e) => s + e.amount, 0)
@@ -229,25 +464,84 @@ export function buildCoachReply(
 
   if (allSaves) {
     const days = getDaysShaved(totalAmount, profile.weeklySaveTarget)
-    const label = days >= 1 ? `${days.toFixed(1)} days` : `${Math.round(days * 24)} hrs`
+    const timeLabel = days >= 1 ? `${days.toFixed(1)} days` : `${Math.max(1, Math.round(days * 24))} hrs`
+    const saveLines = [
+      `Huge W, ${firstName}. Stashed ${formatINR(totalAmount)} — pulled ${profile.goalLabel} ${timeLabel} closer (${pct}% locked).`,
+      `Locked in ${formatINR(totalAmount)}, ${firstName}. ${profile.streakDays}d streak alive and only ${formatINR(remaining)} left till ${profile.goalLabel}.`,
+      `Clean move, ${firstName}. That ${formatINR(totalAmount)} just shaved ${timeLabel} off your ${profile.goalLabel} clock.`,
+    ]
     return {
-      text: `W move, ${firstName}. Banked ${formatINR(totalAmount)}. ${profile.goalLabel} is ${label} closer.`,
+      text: pick(saveLines, seed),
       tag: 'Saved',
       amount: totalAmount,
       kind: 'save',
     }
   }
 
+  const firstItem = entries[0]
   const catSummary = Array.from(new Set(entries.map((e) => e.category))).join(' · ')
   const yearlyIfDaily = totalAmount * 365
-  const pct = profile.goalTarget > 0 ? Math.round((yearlyIfDaily / profile.goalTarget) * 100) : 0
-  const extra =
-    totalAmount <= 250
-      ? ` Daily, that is ${formatINR(yearlyIfDaily)}/yr (${Math.min(pct, 999)}% of ${profile.goalLabel}).`
-      : ` Logged cleanly — check your weekly cap.`
+  const goalShare = profile.goalTarget > 0 ? Math.min(999, Math.round((yearlyIfDaily / profile.goalTarget) * 100)) : 0
 
+  if (firstItem.recurring) {
+    return {
+      text: `Flagged ${firstItem.title} (${formatINR(totalAmount)}) as a repeat leak, ${firstName}. At that rate it hits ${formatINR(totalAmount * 52)}/yr — check Leak Radar and Wrapped.`,
+      tag: 'Leak logged',
+      amount: totalAmount,
+      kind: 'spend',
+    }
+  }
+
+  if (totalAmount >= 600) {
+    return {
+      text: `Big drop logged, ${firstName} — ${formatINR(totalAmount)} on ${firstItem.title} (${catSummary}). You are at ${capPct}% of your weekly cap, so maybe chill on big buys for 48 hrs.`,
+      tag: catSummary,
+      amount: totalAmount,
+      kind: 'spend',
+    }
+  }
+
+  if (firstItem.category === 'Food & Chai' || firstItem.category === 'Delivery') {
+    const foodLines = [
+      `Got ${firstItem.title} (${formatINR(totalAmount)}), ${firstName}. No stress once in a while — just know daily it runs ${formatINR(yearlyIfDaily)}/yr (${goalShare}% of ${profile.goalLabel}).`,
+      `Logged ${formatINR(totalAmount)} for ${firstItem.title}. That puts this week at ${capPct}% of cap — skip the next one and ${profile.goalLabel} stays cruising.`,
+    ]
+    return { text: pick(foodLines, seed), tag: catSummary, amount: totalAmount, kind: 'spend' }
+  }
+
+  if (firstItem.category === 'Fun') {
+    const funLines = [
+      `Guilt-free vibes, ${firstName} — put ${firstItem.title} (${formatINR(totalAmount)}) under Fun. You still got ${formatINR(Math.max(0, profile.weeklySpendCap - weekSpend))} left in this week's cap.`,
+      `Filed ${firstItem.title} (${formatINR(totalAmount)}) in Fun, ${firstName}. Treat yourself, just keep ${profile.goalLabel} (${pct}% locked) in the frame.`,
+      `Logged ${formatINR(totalAmount)} on ${firstItem.title} under Fun. One-off joys are valid — repeats are the real ops.`,
+    ]
+    return { text: pick(funLines, seed), tag: catSummary, amount: totalAmount, kind: 'spend' }
+  }
+
+  if (firstItem.category === 'Study') {
+    return {
+      text: `Respect the grind, ${firstName}. Logged ${firstItem.title} (${formatINR(totalAmount)}) under Study — investing in yourself always clears.`,
+      tag: catSummary,
+      amount: totalAmount,
+      kind: 'spend',
+    }
+  }
+
+  if (firstItem.category === 'Subscriptions') {
+    return {
+      text: `Tracked ${firstItem.title} (${formatINR(totalAmount)}) as a sub, ${firstName}. Yearly that is ${formatINR(totalAmount * 12)} — check if you actually used it this month.`,
+      tag: catSummary,
+      amount: totalAmount,
+      kind: 'spend',
+    }
+  }
+
+  const genericLines = [
+    `Logged ${formatINR(totalAmount)} on ${firstItem.title} (${catSummary}), ${firstName}. Week spend sits at ${capPct}% of cap.`,
+    `Sorted ${firstItem.title} (${formatINR(totalAmount)}) into ${catSummary}, ${firstName}. ${profile.goalLabel} is still ${pct}% locked.`,
+  ]
   return {
-    text: `Logged ${formatINR(totalAmount)}, ${firstName}.${extra}`,
+    text: pick(genericLines, seed),
     tag: catSummary,
     amount: totalAmount,
     kind: 'spend',
@@ -274,6 +568,13 @@ export async function requestCoachReply(
   rawInput: string
 ): Promise<{ text: string; tag?: string; amount?: number; kind: 'spend' | 'save' | 'tip'; source: 'gemini' | 'local' }> {
   const local = getCoachReply(profile, entries, rawInput)
+  const { remaining, weeks, pct } = getTimeline(
+    profile.goalTarget,
+    profile.savedTotal,
+    profile.weeklySaveTarget
+  )
+  const weekSpend = getRollingWeekSpend(profile.transactions)
+  const topLeak = detectAllLeaks(profile)[0]
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 6000)
@@ -285,12 +586,20 @@ export async function requestCoachReply(
       body: JSON.stringify({
         message: rawInput,
         contextText: local.text,
+        parsedEntries: entries,
         profile: {
           name: profile.name,
           goalLabel: profile.goalLabel,
           goalTarget: profile.goalTarget,
           savedTotal: profile.savedTotal,
+          remaining,
+          pctFunded: pct,
+          weeksLeft: weeks,
           weeklySaveTarget: profile.weeklySaveTarget,
+          weeklySpend: weekSpend,
+          weeklySpendCap: profile.weeklySpendCap,
+          streakDays: profile.streakDays,
+          topLeak: topLeak ? `${topLeak.title} (${formatINR(topLeak.yearlyCost)}/yr)` : 'none',
         },
       }),
     })

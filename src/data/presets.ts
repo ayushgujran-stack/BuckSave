@@ -1,4 +1,4 @@
-import type { GoalPreset, Transaction } from '../types'
+import type { GoalPreset, SubscriptionItem, Transaction } from '../types'
 
 export const GOAL_PRESETS: GoalPreset[] = [
   {
@@ -52,61 +52,61 @@ export const GOAL_PRESETS: GoalPreset[] = [
 ]
 
 export const MOTIVATION_LINES = [
-  'Small hits stack. ₹50/day is ₹18,250 a year.',
-  'Week 1 feels slow. Week 4 feels like a cheat code.',
+  'Lowkey wild: ₹50/day is ₹18,250 a year.',
+  'Week 1 drags. Week 4 hits like a cheat code.',
   'Big goals are just boring ₹100 wins on repeat.',
-  'Skipped impulse = future flex. Keep rolling.',
-  'You are not broke. Your chai and apps are just loud.',
-  'Every ₹140 banked shaves time right off your clock.',
-  'Zero guilt. Just one smarter tap today.',
-  'Most students guess. You actually see the numbers.',
+  'Skipped impulse equals future flex. Stay locked.',
+  'Not broke. Your chai and apps are just loud.',
+  'Every ₹140 stashed pulls your goal closer.',
+  'No guilt, no cap. Just one smarter tap today.',
+  'Most students guess. You actually run the numbers.',
 ]
 
 export const LLA_HABIT_TIPS = [
   {
     num: 1,
     title: 'Borrow wisely',
-    line: 'Skip BNPL for wants. If it is not urgent, wait.',
+    line: 'Skip buy-now-pay-later and EMIs for wants. Wait till you have the cash.',
   },
   {
     num: 2,
     title: 'Track every rupee',
-    line: 'If you cannot see a ₹40 leak, it runs the month.',
+    line: 'Small ₹40 spends add up fast when you stop looking.',
   },
   {
     num: 3,
     title: 'Cut bad spending',
-    line: 'Audit unused apps before you buy anything new.',
+    line: 'Cancel apps and subs you forgot about before buying new stuff.',
   },
   {
     num: 4,
     title: 'Keep records clean',
-    line: 'One ledger beats 40 messy UPI screenshots.',
+    line: 'One clean list beats 40 messy payment screenshots.',
   },
   {
     num: 5,
     title: 'Wait on big buys',
-    line: 'Give huge purchases a 48-hour cool-off.',
+    line: 'Sleep on big purchases for 2 days before you pay.',
   },
   {
     num: 6,
     title: 'Make cash grow',
-    line: 'Idle money shrinks. Compounding rewards early starts.',
+    line: 'Money sitting idle loses value. Start small and let it build.',
   },
   {
     num: 7,
     title: 'Buy in bulk',
-    line: 'Packs and student passes beat daily single buys.',
+    line: 'Bigger packs and student passes cost less than daily single buys.',
   },
   {
     num: 8,
     title: 'Protect your health',
-    line: 'Late-night junk drains both energy and wallet.',
+    line: 'Late-night junk drains both your energy and your wallet.',
   },
   {
     num: 9,
     title: 'Never stop learning',
-    line: '5 minutes a week keeps scams and bad habits out.',
+    line: '5 minutes a week keeps scams and bad money habits out.',
   },
 ]
 
@@ -135,6 +135,71 @@ export function makeDemoTransactions(): Transaction[] {
     { id: 't15', title: 'Movie snack', amount: 180, category: 'Fun', type: 'spend', date: daysAgo(6) },
     { id: 't16', title: 'Chai & bun', amount: 55, category: 'Food & Chai', type: 'spend', date: daysAgo(6), recurring: true },
   ]
+}
+
+export function makeDemoSubscriptions(): SubscriptionItem[] {
+  const now = new Date().toISOString()
+  return [
+    {
+      id: 'sub-1',
+      name: 'Spotify Premium',
+      amount: 119,
+      kind: 'sub',
+      cycle: 'monthly',
+      status: 'keep',
+      note: 'Daily commute',
+      createdAt: now,
+    },
+    {
+      id: 'sub-2',
+      name: 'OTT Bundle',
+      amount: 199,
+      kind: 'sub',
+      cycle: 'monthly',
+      status: 'audit',
+      note: 'Check if still used',
+      createdAt: now,
+    },
+    {
+      id: 'sub-3',
+      name: 'Mobile Data Pack',
+      amount: 299,
+      kind: 'internet',
+      cycle: 'custom',
+      customEvery: 28,
+      customUnit: 'days',
+      status: 'keep',
+      createdAt: now,
+    },
+    {
+      id: 'sub-4',
+      name: 'Hostel / PG',
+      amount: 6500,
+      kind: 'living',
+      cycle: 'monthly',
+      status: 'keep',
+      note: 'Rent + WiFi split',
+      createdAt: now,
+    },
+  ]
+}
+
+export function getBillYearlyCost(item: SubscriptionItem): number {
+  if (item.cycle === 'yearly') return Math.round(item.amount)
+  if (item.cycle === 'monthly') return Math.round(item.amount * 12)
+  const every = Math.max(1, item.customEvery || 1)
+  if (item.customUnit === 'days') return Math.round((item.amount * 365) / every)
+  if (item.customUnit === 'weeks') return Math.round((item.amount * 52) / every)
+  return Math.round((item.amount * 12) / every)
+}
+
+export function formatBillCycle(item: SubscriptionItem): string {
+  if (item.cycle === 'yearly') return 'Yearly'
+  if (item.cycle === 'monthly') return 'Monthly'
+  const every = Math.max(1, item.customEvery || 1)
+  const unit = item.customUnit || 'months'
+  const unitLabel = every === 1 ? unit.replace(/s$/, '') : unit
+  return `Every ${every} ${unitLabel}`
 }
 
 export function formatINR(value: number): string {

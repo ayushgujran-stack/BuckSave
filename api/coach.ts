@@ -1,15 +1,29 @@
 // Vercel Serverless Function: /api/coach
 // Keeps the developer's GEMINI_API_KEY strictly on the server (never sent to the browser).
-// Set GEMINI_API_KEY in Vercel Project Settings -> Environment Variables.
+// Returns HTTP 200 { fallback: true, reason } when GEMINI_API_KEY is unset or unavailable
+// so browser console never logs an error and the client seamlessly uses its local coach.
 
 interface RequestBody {
   message?: string
+  parsedEntries?: Array<{
+    title?: string
+    amount?: number
+    category?: string
+    type?: string
+  }>
   profile?: {
     name?: string
     goalLabel?: string
     goalTarget?: number
     savedTotal?: number
+    remaining?: number
+    pctFunded?: number
+    weeksLeft?: number
     weeklySaveTarget?: number
+    weeklySpend?: number
+    weeklySpendCap?: number
+    streakDays?: number
+    topLeak?: string
   }
   contextText?: string
 }
@@ -27,14 +41,20 @@ export default async function handler(req: any, res: any) {
   }
 
   const body: RequestBody = req.body || {}
+  const p = body.profile || {}
+  const firstName = (p.name || 'friend').split(' ')[0]
+  const entrySummary = Array.isArray(body.parsedEntries) && body.parsedEntries.length > 0
+    ? body.parsedEntries.map((e) => `${e.type} ₹${e.amount} ${e.title} (${e.category})`).join('; ')
+    : 'chat question (no entry)'
+
   const prompt = [
-    `You are BuckSave, a minimal Gen Z student budget coach for ${body.profile?.name || 'a student'}.`,
-    `Goal: ${body.profile?.goalLabel || 'savings goal'} (₹${body.profile?.goalTarget || 0}).`,
-    `Saved: ₹${body.profile?.savedTotal || 0}.`,
-    `Weekly save pace: ₹${body.profile?.weeklySaveTarget || 0}/wk.`,
-    `Reply in max 2 short, punchy, motivating sentences. Zero emojis. No markdown.`,
-    `Tracker context: ${body.contextText || ''}`,
-    `User said: ${body.message || ''}`,
+    `You are BuckSave — ${firstName}'s sharp, funny, non-judgmental Gen Z money friend.`,
+    `Never sound robotic or corporate. Never repeat or parrot what the user typed word for word — react naturally like a real friend. No exclamation marks. No emojis. No markdown. Max 2 short crisp sentences.`,
+    `Use natural phrasing (lowkey, no cap, W move, real talk, locked in) sparingly — never cringe.`,
+    `Live context: Goal="${p.goalLabel || 'savings goal'}" (₹${p.goalTarget || 0}), Saved=₹${p.savedTotal || 0} (${p.pctFunded || 0}% locked, ₹${p.remaining || 0} left, ~${p.weeksLeft || 0} wks), Weekly spend=₹${p.weeklySpend || 0}/₹${p.weeklySpendCap || 0} cap, Streak=${p.streakDays || 0}d, Top leak=${p.topLeak || 'none'}.`,
+    `Parsed entry: ${entrySummary}.`,
+    `Tracker note: ${body.contextText || ''}`,
+    `User said: "${body.message || ''}"`,
   ].join(' ')
 
   for (const model of MODELS) {
@@ -51,7 +71,7 @@ export default async function handler(req: any, res: any) {
           signal: controller.signal,
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { maxOutputTokens: 100, temperature: 0.6 },
+            generationConfig: { maxOutputTokens: 110, temperature: 0.78 },
           }),
         }
       )

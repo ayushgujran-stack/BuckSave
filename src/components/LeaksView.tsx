@@ -1,20 +1,41 @@
 import { ArrowUpRight, Flame, Plus } from 'lucide-react'
 import { formatINR } from '../data/presets'
-import { detectLeaks } from '../lib/coachEngine'
-import type { DetectedLeak, TabId, Transaction, UserProfile } from '../types'
+import { detectAllLeaks, getDaysShaved, getTimeline } from '../lib/coachEngine'
+import type { ChatMessage, DetectedLeak, SubscriptionItem, TabId, Transaction, UserProfile } from '../types'
+import { SubscriptionsPanel } from './SubscriptionsPanel'
 
 interface Props {
   profile: UserProfile
   onAddTransactions: (items: Omit<Transaction, 'id' | 'date'>[]) => void
+  onAppendMessagesToProfile: (
+    profileId: string,
+    msgs: Omit<ChatMessage, 'id' | 'timestamp'>[],
+  ) => void
+  onAddSubscription: (item: Omit<SubscriptionItem, 'id' | 'createdAt'>) => void
+  onUpdateSubscription: (
+    subId: string,
+    patch: Partial<Omit<SubscriptionItem, 'id' | 'createdAt'>>,
+  ) => void
+  onDeleteSubscription: (subId: string) => void
   onGoTab: (tab: TabId) => void
 }
 
-export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
-  const leaks = detectLeaks(profile.transactions, profile.goalTarget)
+export function LeaksView({
+  profile,
+  onAddTransactions,
+  onAppendMessagesToProfile,
+  onAddSubscription,
+  onUpdateSubscription,
+  onDeleteSubscription,
+  onGoTab,
+}: Props) {
+  const leaks = detectAllLeaks(profile)
   const totalYearly = leaks.reduce((sum, l) => sum + l.yearlyCost, 0)
   const totalWeekly = leaks.reduce((sum, l) => sum + l.weeklyAvg, 0)
+  const totalSkipped = leaks.reduce((sum, l) => sum + (l.skippedCount || 0), 0)
 
   const handleLogSkip = (leak: DetectedLeak) => {
+    const firstName = profile.name.split(' ')[0] || 'bro'
     onAddTransactions([
       {
         title: `Skipped ${leak.title}`,
@@ -24,6 +45,21 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
         note: leak.habitRef,
       },
     ])
+
+    const nextSaved = profile.savedTotal + leak.unitAmount
+    const { pct } = getTimeline(profile.goalTarget, nextSaved, profile.weeklySaveTarget)
+    const days = getDaysShaved(leak.unitAmount, profile.weeklySaveTarget)
+    const timeLabel = days >= 1 ? `${days.toFixed(1)} days` : `${Math.max(1, Math.round(days * 24))} hrs`
+
+    onAppendMessagesToProfile(profile.id, [
+      {
+        role: 'coach',
+        text: `W move, ${firstName}. Skipped ${leak.title} and stashed ${formatINR(leak.unitAmount)} — pulled ${profile.goalLabel} ${timeLabel} closer (${pct}% locked).`,
+        tag: leak.habitRef,
+        amount: leak.unitAmount,
+        kind: 'save',
+      },
+    ])
   }
 
   return (
@@ -31,9 +67,9 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="font-mono text-xs text-ink-muted">Silent Leak Detector</p>
+          <p className="font-mono text-xs text-ink-muted">Leak Radar</p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink">
-            Small repeats that compound
+            Lowkey drains that add up
           </h1>
         </div>
 
@@ -54,7 +90,9 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
           <div className="text-2xl font-semibold font-mono tabular-nums text-ink mt-1">
             {leaks.length}
           </div>
-          <div className="text-xs text-ink-secondary mt-1">Repeat spends or subs</div>
+          <div className="text-xs text-ink-secondary mt-1">
+            {totalSkipped > 0 ? `${totalSkipped} skipped so far` : 'Repeat spends or subs'}
+          </div>
         </div>
 
         <div className="rounded-2xl bg-card border border-hairline p-5">
@@ -82,9 +120,9 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
           <div className="w-10 h-10 rounded-xl bg-raised border border-hairline flex items-center justify-center mx-auto text-ink-muted">
             <Flame className="w-4 h-4" strokeWidth={1.5} />
           </div>
-          <div className="text-sm font-semibold text-ink">No repeat leaks surfaced yet</div>
+          <div className="text-sm font-semibold text-ink">Clean slate, no leaks yet</div>
           <p className="text-xs text-ink-secondary max-w-md mx-auto">
-            Leaks show up automatically when you log a subscription or repeat the same small spend two or more times.
+            Mark a spend as a repeat leak, add a subscription, or log the same spend twice and it shows up here.
           </p>
         </div>
       ) : (
@@ -106,7 +144,12 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
                       </span>
                     </div>
                     <div className="text-xs font-mono text-ink-muted mt-0.5">
-                      {leak.category} · {leak.count}x logged · avg {formatINR(leak.unitAmount)}
+                      {leak.source === 'sub' ? 'Active bill' : `${leak.count}x logged`} · {leak.category} · avg {formatINR(leak.unitAmount)}
+                      {(leak.skippedCount || 0) > 0 && (
+                        <span className="text-accent font-semibold">
+                          {' '}· Skipped {leak.skippedCount}x
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -121,7 +164,7 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
                 </div>
 
                 <p className="text-xs text-ink-secondary leading-relaxed border-t border-hairline pt-3">
-                  Swap move: <span className="text-ink">{leak.swapTip}</span>
+                  Better move: <span className="text-ink">{leak.swapTip}</span>
                 </p>
               </div>
 
@@ -135,13 +178,21 @@ export function LeaksView({ profile, onAddTransactions, onGoTab }: Props) {
                   className="btn-press h-9 px-3.5 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  Log skip (+{formatINR(leak.unitAmount)})
+                  Skipped it (+{formatINR(leak.unitAmount)})
                 </button>
               </div>
             </article>
           ))}
         </div>
       )}
+
+      <SubscriptionsPanel
+        profile={profile}
+        onAddSubscription={onAddSubscription}
+        onUpdateSubscription={onUpdateSubscription}
+        onDeleteSubscription={onDeleteSubscription}
+        onAppendMessagesToProfile={onAppendMessagesToProfile}
+      />
     </div>
   )
 }
