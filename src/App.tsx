@@ -82,7 +82,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row">
-      <UserCursor name={firstName} fullScreen desktopOnly />
+      <UserCursor name={firstName} fullScreen desktopOnly labelDurationMs={3500} />
       {/* Mobile Top Bar (< 768px) */}
       <header className="md:hidden sticky top-0 z-30 h-14 px-4 pt-[env(safe-area-inset-top)] bg-card/95 backdrop-blur-sm border-b border-hairline flex items-center justify-between gap-3">
         <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>

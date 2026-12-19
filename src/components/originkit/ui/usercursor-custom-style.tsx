@@ -54,6 +54,7 @@ function __OriginkitBase_UserCursor(props: Props) {
         style,
         fullScreen = false,
         desktopOnly = false,
+        labelDurationMs,
     } = props
 
     // Fixed behavior (previously configurable; locked to sensible defaults).
@@ -119,6 +120,20 @@ function __OriginkitBase_UserCursor(props: Props) {
     // fullScreen mode). `pressed` = mouse button is currently down.
     const [hovering, setHovering] = useState(false)
     const [pressed, setPressed] = useState(false)
+    const [labelTimedOut, setLabelTimedOut] = useState(false)
+
+    // Auto-hide the name pill after labelDurationMs while keeping the arrow.
+    useEffect(() => {
+        if (!labelDurationMs || labelDurationMs <= 0) {
+            setLabelTimedOut(false)
+            return
+        }
+        setLabelTimedOut(false)
+        const timer = window.setTimeout(() => {
+            setLabelTimedOut(true)
+        }, labelDurationMs)
+        return () => window.clearTimeout(timer)
+    }, [labelDurationMs, name])
 
     // Fixed spring configs (good defaults). Arrow is snappier; label trails.
     const arrowSpring = useMemo<SpringOptions>(
@@ -446,6 +461,7 @@ function __OriginkitBase_UserCursor(props: Props) {
             labelRotation={labelRotation}
             scale={scaleMV}
             showLabel={showLabel}
+            labelVisible={visible && !labelTimedOut}
             color={color}
             size={size}
             arrowContent={arrowContent}
@@ -489,6 +505,7 @@ function CursorLayer(props: {
     labelRotation: any
     scale: any
     showLabel: boolean
+    labelVisible: boolean
     color: string
     size: number
     arrowContent: React.ReactNode
@@ -505,6 +522,7 @@ function CursorLayer(props: {
         labelRotation,
         scale,
         showLabel,
+        labelVisible,
         color,
         size,
         arrowContent,
@@ -533,9 +551,9 @@ function CursorLayer(props: {
                         padding: `${size * 0.12}px ${size * 0.27}px`,
                         boxShadow:
                             "0 4px 12px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.08)",
-                        opacity: visible ? 1 : 0,
+                        opacity: labelVisible ? 1 : 0,
                         transformOrigin: "0% 50%",
-                        transition: "opacity 140ms ease",
+                        transition: "opacity 450ms ease",
                         willChange: "transform, opacity",
                         userSelect: "none",
                         pointerEvents: "none",
@@ -617,6 +635,7 @@ type Props = {
     style?: React.CSSProperties
     fullScreen?: boolean
     desktopOnly?: boolean
+    labelDurationMs?: number
 }
 
 const COMPONENT_DEFAULTS = {
