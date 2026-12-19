@@ -209,6 +209,30 @@ export function formatINR(value: number): string {
   return `₹${Math.round(value).toLocaleString('en-IN')}`
 }
 
+/**
+ * Parses normal rupee strings and Gen Z shorthand:
+ * "5000", "5,000", "₹5k", "2.5k", "20K", "1.5l", "2 lac", "1 lakh", "1.2cr" -> rounded integer rupees.
+ * Returns 0 when invalid or empty.
+ */
+export function parseINRInput(raw: string): number {
+  const cleaned = raw.trim().toLowerCase().replace(/₹|rs\.?|inr|\s+/g, '').replace(/,/g, '')
+  if (!cleaned) return 0
+  const m = cleaned.match(/^(\d+(?:\.\d+)?)(k|l|lac|lacs|lakh|lakhs|cr|crore|crores)?$/i)
+  if (!m) return 0
+  const base = Number(m[1])
+  if (!Number.isFinite(base) || base <= 0) return 0
+  const unit = m[2]?.toLowerCase()
+  const mult =
+    unit === 'k'
+      ? 1000
+      : unit === 'l' || unit === 'lac' || unit === 'lacs' || unit === 'lakh' || unit === 'lakhs'
+      ? 100000
+      : unit === 'cr' || unit === 'crore' || unit === 'crores'
+      ? 10000000
+      : 1
+  return Math.round(base * mult)
+}
+
 export function getLocalDateKey(date: Date = new Date()): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')

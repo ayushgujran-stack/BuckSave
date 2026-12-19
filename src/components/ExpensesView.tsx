@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Plus, Repeat, Trash2 } from 'lucide-react'
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatINR } from '../data/presets'
+import { formatINR, parseINRInput } from '../data/presets'
 import { detectCategory } from '../lib/coachEngine'
 import type { ExpenseCategory, Transaction, UserProfile } from '../types'
 
@@ -77,8 +77,8 @@ export function ExpensesView({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     const cleanTitle = title.trim()
-    const amt = Math.round(Number(amount))
-    if (!cleanTitle || !Number.isFinite(amt) || amt <= 0) return
+    const amt = parseINRInput(amount)
+    if (!cleanTitle || amt <= 0) return
 
     onAddTransactions([
       {
@@ -181,12 +181,11 @@ export function ExpensesView({
             </label>
             <input
               id="exp-amount"
-              type="number"
-              min={1}
-              step={1}
+              type="text"
+              inputMode="text"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="140"
+              placeholder="140 / 2k"
               className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />
           </div>
@@ -213,7 +212,7 @@ export function ExpensesView({
           <div className="col-span-2 sm:col-span-2 flex items-end">
             <button
               type="submit"
-              disabled={!title.trim() || !amount || Number(amount) <= 0}
+              disabled={!title.trim() || parseINRInput(amount) <= 0}
               className="btn-press w-full h-11 sm:h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4" strokeWidth={1.5} />

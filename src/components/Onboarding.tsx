@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, MessageSquare, Trash2 } from 'lucide-react'
-import { GOAL_PRESETS, estimateGoalCost, formatINR } from '../data/presets'
+import { GOAL_PRESETS, estimateGoalCost, formatINR, parseINRInput } from '../data/presets'
 import type { GoalPreset, UserProfile } from '../types'
 import { GoalIcon } from './GoalIcon'
 
@@ -154,15 +154,15 @@ export function Onboarding({
   }
 
   const commitTargetDraft = () => {
-    const parsed = Number(targetDraft)
-    const clamped = Number.isFinite(parsed) ? Math.max(500, Math.round(parsed)) : 500
+    const parsed = parseINRInput(targetDraft)
+    const clamped = parsed >= 500 ? parsed : 500
     setGoalTarget(clamped)
     setTargetDraft(String(clamped))
   }
 
   const handleStartReveal = () => {
-    const parsed = Number(targetDraft)
-    const finalTarget = Number.isFinite(parsed) ? Math.max(500, Math.round(parsed)) : goalTarget
+    const parsed = parseINRInput(targetDraft)
+    const finalTarget = parsed >= 500 ? parsed : goalTarget
     const computedWeeks = Math.max(1, Math.ceil(finalTarget / Math.max(100, weeklyWaste)))
     completedRef.current = false
     pendingPayloadRef.current = {
@@ -483,15 +483,15 @@ export function Onboarding({
                   </label>
                   <input
                     id="goal-target-input"
-                    type="number"
-                    min={500}
-                    step={500}
+                    type="text"
+                    inputMode="text"
+                    placeholder="28k / 28000"
                     value={targetDraft}
                     onChange={(e) => {
                       setTargetDraft(e.target.value)
-                      const n = Number(e.target.value)
-                      if (Number.isFinite(n) && n >= 500) {
-                        setGoalTarget(Math.round(n))
+                      const n = parseINRInput(e.target.value)
+                      if (n >= 500) {
+                        setGoalTarget(n)
                       }
                     }}
                     onBlur={commitTargetDraft}

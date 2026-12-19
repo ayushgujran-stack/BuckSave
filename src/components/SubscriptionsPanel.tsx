@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Home, Plus, Trash2, Tv, Wifi } from 'lucide-react'
-import { formatBillCycle, formatINR, getBillYearlyCost } from '../data/presets'
+import { formatBillCycle, formatINR, getBillYearlyCost, parseINRInput } from '../data/presets'
 import type {
   BillKind,
   BillStatus,
@@ -79,8 +79,8 @@ export function SubscriptionsPanel({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     const cleanName = name.trim()
-    const amt = Math.round(Number(amount))
-    if (!cleanName || !Number.isFinite(amt) || amt <= 0) return
+    const amt = parseINRInput(amount)
+    if (!cleanName || amt <= 0) return
 
     onAddSubscription({
       name: cleanName,
@@ -169,12 +169,11 @@ export function SubscriptionsPanel({
             </label>
             <input
               id="sub-amount"
-              type="number"
-              min={1}
-              step={1}
+              type="text"
+              inputMode="text"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="199"
+              placeholder="199 / 2k"
               className="w-full h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
             />
           </div>
@@ -216,7 +215,7 @@ export function SubscriptionsPanel({
           <div className="col-span-2 sm:col-span-2 flex items-end">
             <button
               type="submit"
-              disabled={!name.trim() || !amount || Number(amount) <= 0}
+              disabled={!name.trim() || parseINRInput(amount) <= 0}
               className="btn-press w-full h-11 sm:h-10 px-4 rounded-xl bg-ink text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
             >
               <Plus className="w-4 h-4" strokeWidth={1.5} />

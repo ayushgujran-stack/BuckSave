@@ -6,6 +6,7 @@ import {
   formatINR,
   getIsoWeekKey,
   getWrappedUnlockStatus,
+  parseINRInput,
 } from '../data/presets'
 import { detectAllLeaks, getTimeline } from '../lib/coachEngine'
 import type { TabId, UserProfile } from '../types'
@@ -85,8 +86,10 @@ export function DashboardHome({
   const handleSaveGoalEdit = (e: FormEvent) => {
     e.preventDefault()
     const nextLabel = draftLabel.trim() || profile.goalLabel
-    const nextTarget = Math.max(500, Math.round(Number(draftTarget) || profile.goalTarget))
-    const nextWeekly = Math.max(100, Math.round(Number(draftWeekly) || profile.weeklySaveTarget))
+    const parsedTarget = parseINRInput(draftTarget)
+    const parsedWeekly = parseINRInput(draftWeekly)
+    const nextTarget = Math.max(500, parsedTarget > 0 ? parsedTarget : profile.goalTarget)
+    const nextWeekly = Math.max(100, parsedWeekly > 0 ? parsedWeekly : profile.weeklySaveTarget)
     onUpdateGoal({
       goalLabel: nextLabel,
       goalTarget: nextTarget,
@@ -97,8 +100,8 @@ export function DashboardHome({
 
   const handleCustomSave = (e: FormEvent) => {
     e.preventDefault()
-    const amt = Math.round(Number(customAmount))
-    if (!Number.isFinite(amt) || amt <= 0) return
+    const amt = parseINRInput(customAmount)
+    if (!amt || amt <= 0) return
     onQuickSave(amt, customNote.trim() || 'Custom save')
     setCustomAmount('')
     setCustomNote('')
@@ -260,9 +263,9 @@ export function DashboardHome({
                   </label>
                   <input
                     id="edit-goal-target"
-                    type="number"
-                    min={500}
-                    step={500}
+                    type="text"
+                    inputMode="text"
+                    placeholder="28k or 28000"
                     value={draftTarget}
                     onChange={(e) => setDraftTarget(e.target.value)}
                     className="w-full h-9 px-3 rounded-lg bg-card border border-hairline text-xs font-mono tabular-nums text-ink focus:outline-none focus:border-ink"
@@ -274,9 +277,9 @@ export function DashboardHome({
                   </label>
                   <input
                     id="edit-weekly-pace"
-                    type="number"
-                    min={100}
-                    step={50}
+                    type="text"
+                    inputMode="text"
+                    placeholder="1k or 1000"
                     value={draftWeekly}
                     onChange={(e) => setDraftWeekly(e.target.value)}
                     className="w-full h-9 px-3 rounded-lg bg-card border border-hairline text-xs font-mono tabular-nums text-ink focus:outline-none focus:border-ink"
@@ -384,12 +387,11 @@ export function DashboardHome({
 
             <form onSubmit={handleCustomSave} className="grid grid-cols-12 sm:flex gap-2">
               <input
-                type="number"
-                min={1}
-                step={1}
+                type="text"
+                inputMode="text"
                 value={customAmount}
                 onChange={(e) => setCustomAmount(e.target.value)}
-                placeholder="Amount (₹)"
+                placeholder="₹ (500 / 2k)"
                 aria-label="Custom save amount"
                 className="col-span-5 sm:w-28 h-11 sm:h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
               />
@@ -403,7 +405,7 @@ export function DashboardHome({
               />
               <button
                 type="submit"
-                disabled={!customAmount || Number(customAmount) <= 0}
+                disabled={parseINRInput(customAmount) <= 0}
                 className="btn-press col-span-12 h-11 sm:h-10 px-4 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
               >
                 <Plus className="w-4 h-4" strokeWidth={1.5} />

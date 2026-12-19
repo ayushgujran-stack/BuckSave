@@ -319,6 +319,11 @@
 - Switched the 12 isometric Hairline pillars on **Home** from `savedTotal / goalTarget` to **`Net this week` vs `weeklySaveTarget`** (evenly divided across all 12 blocks, e.g., ₹850/wk → `71, 142, … 850`).
 - Added crisp mono threshold numbers hovering above every block that glide up dynamically as each block rises (accent green/white when reached, muted grey when locked).
 - Renamed the top-left label to **`Weekly net vault`**, updated rest readout to **`₹{net} · {hit}/12`**, and hover readout to **`₹{threshold} · hit`** or **`₹{threshold} · left`**.
+
+### 00:02 — App-Wide Shorthand Money Parsing (`k`, `l`, `lakh`, `cr`)
+- Added shared `parseINRInput()` in `src/data/presets.ts` supporting normal numbers (`5000`, `5,000`) and Gen Z shorthand (`20k`, `2.5k`, `1.5L`, `2 lac`, `1 lakh`, `1.2cr`).
+- Updated `parseMessageEntries()` in `src/lib/coachEngine.ts` so AI Coach parses `"spent 20k on phone"` as `₹20,000` (not `₹20`) and `"saved 2.5k"` as `₹2,500`.
+- Upgraded all 7 money inputs across `Onboarding.tsx`, `DashboardHome.tsx`, `ExpensesView.tsx`, `WeeklyView.tsx`, and `SubscriptionsPanel.tsx` from `type="number"` to `type="text"` backed by `parseINRInput()`.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

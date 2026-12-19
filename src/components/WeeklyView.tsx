@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Bell, CalendarCheck2, Check, Flame, Sparkles } from 'lucide-react'
-import { LLA_HABIT_TIPS, formatINR, getIsoWeekKey, getWrappedUnlockStatus } from '../data/presets'
+import { LLA_HABIT_TIPS, formatINR, getIsoWeekKey, getWrappedUnlockStatus, parseINRInput } from '../data/presets'
 import { detectAllLeaks } from '../lib/coachEngine'
 import type { ReminderSettings, UserProfile } from '../types'
 import { WrappedModal } from './WrappedModal'
@@ -60,8 +60,8 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
 
   const handleSubmitCheckIn = (e: FormEvent) => {
     e.preventDefault()
-    const parsedExtra = Number(extraSaved)
-    const savedAmount = Number.isFinite(parsedExtra) && parsedExtra > 0 ? parsedExtra : undefined
+    const parsedExtra = parseINRInput(extraSaved)
+    const savedAmount = parsedExtra > 0 ? parsedExtra : undefined
     onCompleteCheckIn({
       weekKey: currentWeek,
       savedAmount,
@@ -223,12 +223,11 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
                 </label>
                 <input
                   id="weekly-extra-save"
-                  type="number"
-                  min={0}
-                  step={50}
+                  type="text"
+                  inputMode="text"
                   value={extraSaved}
                   onChange={(e) => setExtraSaved(e.target.value)}
-                  placeholder="e.g. 250"
+                  placeholder="250 / 1.5k"
                   className="w-full h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
                 />
               </div>

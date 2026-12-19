@@ -295,9 +295,14 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
 
   // Count monetary numbers in the full message (excluding durations/times/counts/points).
   const TIME_UNIT_NUM_RE =
-    /\b\d+\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|point|points|pts|star|stars|mark|marks|score|x|%|percent)\b/gi
+    /\b\d+(?:\.\d+)?\s*(?:am|pm|hr|hrs|hour|hours|min|mins|day|days|wk|wks|week|weeks|mo|mos|month|months|yr|yrs|year|years|tip|tips|habit|habits|time|times|point|points|pts|star|stars|mark|marks|score|x|%|percent)\b/gi
+  const MONEY_TOKEN_GLOBAL_RE =
+    /(?:(?:₹|\b(?:rs\.?|inr))\s*)?\d[\d,]*(?:\.\d+)?(?:\s*(?:k|l|lac|lacs|lakh|lakhs|cr|crore|crores)\b)?/gi
+  const MONEY_TOKEN_RE =
+    /(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d[\d,]*(?:\.\d+)?)(?:\s*(k|l|lac|lacs|lakh|lakhs|cr|crore|crores)\b)?/i
+
   const scrubbedForCount = trimmed.replace(TIME_UNIT_NUM_RE, ' ')
-  const totalAmounts = scrubbedForCount.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?\d[\d,]*/gi) || []
+  const totalAmounts = scrubbedForCount.match(MONEY_TOKEN_GLOBAL_RE) || []
 
   // Protect digit commas like "17,000" or "1,20,000" before splitting multi-item messages.
   // If there is only ONE amount in the whole sentence (e.g., "I saved up 400, not taking auto rickshaw"),
@@ -316,9 +321,23 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
   for (const part of parts) {
     // Reject standalone chunks whose only number is a time/duration/percentage/count
     const partWithoutTime = part.replace(TIME_UNIT_NUM_RE, ' ')
-    const match = partWithoutTime.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d[\d,]*)/i)
+    const match = partWithoutTime.match(MONEY_TOKEN_RE)
     if (!match) continue
-    const amount = Number(match[1].replace(/,/g, ''))
+    const baseNum = Number(match[1].replace(/,/g, ''))
+    const suffix = match[2]?.toLowerCase()
+    const mult =
+      suffix === 'k'
+        ? 1000
+        : suffix === 'l' ||
+          suffix === 'lac' ||
+          suffix === 'lacs' ||
+          suffix === 'lakh' ||
+          suffix === 'lakhs'
+        ? 100000
+        : suffix === 'cr' || suffix === 'crore' || suffix === 'crores'
+        ? 10000000
+        : 1
+    const amount = Math.round(baseNum * mult)
     if (!amount || amount <= 0) continue
 
     const lower = part.toLowerCase()
