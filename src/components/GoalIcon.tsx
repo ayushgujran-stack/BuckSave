@@ -7,7 +7,7 @@ import {
   Smartphone,
   Sparkles,
 } from 'lucide-react'
-import { GoalPreset } from '../types'
+import type { GoalPreset } from '../types'
 
 interface Props {
   icon: GoalPreset['icon']

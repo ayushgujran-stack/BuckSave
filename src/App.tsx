@@ -1,121 +1,231 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState, type ComponentType } from 'react'
+import { CalendarCheck2, Flame, Home, MessageSquare, Receipt } from 'lucide-react'
+import { CoachView } from './components/CoachView'
+import { DashboardHome } from './components/DashboardHome'
+import { ExpensesView } from './components/ExpensesView'
+import { LeaksView } from './components/LeaksView'
+import { Onboarding } from './components/Onboarding'
+import { ProfileMenu } from './components/ProfileMenu'
+import { WeeklyView } from './components/WeeklyView'
+import { formatINR } from './data/presets'
+import { useBuckSaveStore } from './store/useBuckSaveStore'
+import type { TabId } from './types'
 
-function App() {
-  const [count, setCount] = useState(0)
+const NAV_ITEMS: { id: TabId; label: string; icon: ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
+  { id: 'home', label: 'Home', icon: Home },
+  { id: 'expenses', label: 'Expenses', icon: Receipt },
+  { id: 'leaks', label: 'Leaks', icon: Flame },
+  { id: 'weekly', label: 'Weekly', icon: CalendarCheck2 },
+  { id: 'coach', label: 'Coach', icon: MessageSquare },
+]
+
+export function App() {
+  const {
+    profiles,
+    activeProfile,
+    createProfile,
+    startDemo,
+    switchProfile,
+    addTransactions,
+    quickSave,
+    updateTransaction,
+    deleteTransaction,
+    appendMessagesToProfile,
+    updateGoal,
+    updateReminders,
+    dismissWeeklyBanner,
+    completeWeeklyCheckIn,
+    deleteProfile,
+  } = useBuckSaveStore()
+
+  const [tab, setTab] = useState<TabId>('home')
+
+  if (!activeProfile) {
+    return (
+      <Onboarding
+        existingProfiles={profiles}
+        onSelectProfile={(id) => {
+          switchProfile(id)
+          setTab('home')
+        }}
+        onDeleteProfile={deleteProfile}
+        onStartDemo={() => {
+          startDemo()
+          setTab('home')
+        }}
+        onComplete={(data) => {
+          createProfile(data)
+          setTab('home')
+        }}
+      />
+    )
+  }
+
+  const pct = Math.min(
+    100,
+    Math.round((activeProfile.savedTotal / Math.max(1, activeProfile.goalTarget)) * 100),
+  )
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="min-h-screen bg-canvas text-ink flex flex-col md:flex-row">
+      {/* Mobile Top Bar (< 768px) */}
+      <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-card border-b border-hairline flex items-center justify-between gap-3">
+        <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
+        <ProfileMenu
+          profiles={profiles}
+          activeProfile={activeProfile}
+          onSwitch={(id) => {
+            switchProfile(id)
+            setTab('home')
+          }}
+          onStartDemo={() => {
+            startDemo()
+            setTab('home')
+          }}
+          onDelete={deleteProfile}
+          compact
+        />
+      </header>
 
-      <div className="ticks"></div>
+      {/* Laptop Left Sidebar (>= 768px) */}
+      <aside className="hidden md:flex md:flex-col md:justify-between md:w-60 md:shrink-0 md:sticky md:top-0 md:h-screen bg-card border-r border-hairline p-4">
+        <div className="space-y-6">
+          <div className="px-1 pt-1">
+            <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
+          </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+          <ProfileMenu
+            profiles={profiles}
+            activeProfile={activeProfile}
+            onSwitch={(id) => {
+              switchProfile(id)
+              setTab('home')
+            }}
+            onStartDemo={() => {
+              startDemo()
+              setTab('home')
+            }}
+            onDelete={deleteProfile}
+          />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <nav aria-label="Workspace" className="space-y-1">
+            <div className="px-2 pb-1 text-xs font-medium text-ink-muted">Workspace</div>
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon
+              const active = tab === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full h-9 px-3 rounded-xl flex items-center gap-2.5 text-sm font-medium surface-transition cursor-pointer ${
+                    active
+                      ? 'bg-raised text-ink border border-hairline-strong'
+                      : 'text-ink-secondary hover:text-ink hover:bg-raised/60 border border-transparent'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : 'text-ink-muted'}`}
+                    strokeWidth={1.5}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+        </div>
+
+        {/* Compact Goal Summary Footer */}
+        <div className="rounded-xl bg-raised border border-hairline p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-ink truncate">{activeProfile.goalLabel}</span>
+            <span className="text-xs font-mono font-semibold tabular-nums text-accent">{pct}%</span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-card overflow-hidden">
+            <div
+              className="h-full w-full bg-accent progress-fill"
+              style={{ transform: `scaleX(${pct / 100})` }}
+            />
+          </div>
+          <div className="text-[11px] font-mono text-ink-muted tabular-nums">
+            {formatINR(activeProfile.savedTotal)} / {formatINR(activeProfile.goalTarget)}
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 px-4 pt-4 pb-24 md:px-8 md:py-8">
+        <div className="max-w-[1120px] mx-auto min-w-0">
+          {tab === 'home' && (
+            <DashboardHome
+              profile={activeProfile}
+              onQuickSave={quickSave}
+              onUpdateGoal={updateGoal}
+              onDismissBanner={dismissWeeklyBanner}
+              onGoTab={setTab}
+            />
+          )}
+          {tab === 'expenses' && (
+            <ExpensesView
+              profile={activeProfile}
+              onAddTransactions={addTransactions}
+              onUpdateTransaction={updateTransaction}
+              onDeleteTransaction={deleteTransaction}
+            />
+          )}
+          {tab === 'leaks' && (
+            <LeaksView
+              profile={activeProfile}
+              onAddTransactions={addTransactions}
+              onGoTab={setTab}
+            />
+          )}
+          {tab === 'weekly' && (
+            <WeeklyView
+              profile={activeProfile}
+              onCompleteCheckIn={completeWeeklyCheckIn}
+              onUpdateReminders={updateReminders}
+            />
+          )}
+          {tab === 'coach' && (
+            <CoachView
+              profile={activeProfile}
+              onAddTransactions={addTransactions}
+              onAppendMessagesToProfile={appendMessagesToProfile}
+            />
+          )}
+        </div>
+      </main>
+
+      {/* Mobile Bottom Tab Bar (< 768px) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-card/95 border-t border-hairline px-2 grid grid-cols-5 items-center"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon
+          const active = tab === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl surface-transition cursor-pointer ${
+                active ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
+              }`}
+            >
+              <Icon
+                className={`w-4 h-4 ${active ? 'text-accent' : ''}`}
+                strokeWidth={1.5}
+              />
+              <span className="text-[11px] font-medium leading-none">{item.label}</span>
+            </button>
+          )
+        })}
+      </nav>
+    </div>
   )
 }
 

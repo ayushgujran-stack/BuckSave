@@ -7,7 +7,7 @@ export type ExpenseCategory =
   | 'Fun'
   | 'Savings'
 
-export type TabId = 'home' | 'coach' | 'leaks' | 'goals' | 'weekly'
+export type TabId = 'home' | 'expenses' | 'leaks' | 'weekly' | 'coach'
 
 export interface GoalPreset {
   id: string
@@ -39,11 +39,23 @@ export interface ChatMessage {
   timestamp: string
 }
 
+export interface WeeklyCheckIn {
+  weekKey: string
+  completedAt: string
+  spentThisWeek: number
+  savedThisWeek: number
+  habitNum: number
+  note?: string
+}
+
 export interface ReminderSettings {
   enabled: boolean
   day: 'Sun' | 'Mon' | 'Fri' | 'Sat'
   time: string // HH:mm
   lastTested?: string
+  dismissedWeek?: string
+  lastCheckInWeek?: string
+  lastCheckInAt?: string
 }
 
 export interface UserProfile {
@@ -62,6 +74,8 @@ export interface UserProfile {
   messages: ChatMessage[]
   reminders: ReminderSettings
   createdAt: string
+  lastSaveDate?: string
+  weeklyCheckIns?: WeeklyCheckIn[]
 }
 
 export interface DetectedLeak {
@@ -69,6 +83,7 @@ export interface DetectedLeak {
   title: string
   category: ExpenseCategory
   count: number
+  unitAmount: number
   weeklyAvg: number
   yearlyCost: number
   pctOfGoal: number

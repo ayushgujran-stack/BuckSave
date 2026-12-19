@@ -23,7 +23,7 @@ export default async function handler(req: any, res: any) {
 
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
-    return res.status(503).json({ fallback: true, reason: 'no_server_key' })
+    return res.status(200).json({ fallback: true, reason: 'no_server_key' })
   }
 
   const body: RequestBody = req.body || {}

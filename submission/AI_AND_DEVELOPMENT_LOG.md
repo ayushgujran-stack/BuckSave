@@ -115,3 +115,41 @@
 4. Washington University (CSD) — Field evidence on reminder-based savings nudges
 5. IJSREM — Consumer awareness of recurring subscription costs
 6. **Labour Law Advisor (YouTube):** *9 Simple Habits to Save Money in 2025* — https://www.youtube.com/watch?v=kywWhBXyFg0 (Core habit reference; mapped in `research/core_habits_reference.md`)
+
+---
+
+## 6. Implementation, Spec Alignment & Verification Log (Milestones 1–4)
+
+### 11:00–11:25 — Spec & Architecture Alignment (`SPEC.md` + Stage-1 Audit)
+- Conducted a full pre-build audit of the repository (`src/`, `api/`, `vite.config.ts`, `index.html`) against all product, visual, and privacy requirements and documented the unified contract in `SPEC.md`:
+  - **Cross-milestone navigation contract (`TabId`):** Aligned `TabId` in `src/types.ts` to `'home' | 'expenses' | 'leaks' | 'weekly' | 'coach'` so sidebar/bottom-tab navigation and view state share a single source of truth.
+  - **`/api/coach` zero-error fallback contract:** Identified that returning HTTP `503` from `api/coach.ts` when `GEMINI_API_KEY` is unset—or lacking a `/api/coach` handler during `vite` dev/preview—triggers browser `console.error` failures. Standardized both `api/coach.ts` and a Vite `configureServer`/`configurePreviewServer` middleware plugin (`vite.config.ts`) to return HTTP `200` `{ fallback: true, reason: ... }` cleanly without touching `.env.local`.
+  - **Hairline stepped-height hit-testing contract:** Designed `savings-pillars` so each pillar tests pointer coordinates against its own rest-top plane (`unproj(C, p[0], p[1], pillar.restZ)`) rather than a single flat plane, preventing parallax mis-hits between filled (raised) and unfilled (lowered) pillars.
+  - **Rolling 7-day weekly window + ISO-8601 week key:** Paired a rolling 7-day calculation (`now - 6 days` through `now`) for weekly spend/save metrics with local-timezone ISO-8601 week keys (`YYYY-Www`) for persistent weekly check-in completion and reminder banner snoozing.
+
+### 11:30–11:36 — Milestones 1–3 Implementation Decisions
+- **Milestone 1 (Types, Presets, Store, Server/Preview Fallback, Theme Foundation):**
+  - Fixed all **14 `TS1484` `verbatimModuleSyntax` errors** across `GoalIcon.tsx`, `Onboarding.tsx`, `presets.ts`, `coachEngine.ts`, and `useBuckSaveStore.ts` by converting type imports to `import type`.
+  - Refactored `src/index.css` to the **Unslop Dark Graphite** monochrome ramp (`#09090b` canvas, `#131316` card, `#1c1c21` raised, `#fafafa` primary ink, `#a1a1aa` secondary, `#8a8a93` muted) with strictly **one functional accent** (`#4cc38a` muted emerald) and zero decorative gradients, glows, or secondary chromatic hues.
+  - Trimmed `DM Sans` weights in `index.html` to `400;500;600`.
+  - Extended `src/types.ts` and `src/store/useBuckSaveStore.ts` with `WeeklyCheckIn`, `unitAmount` on `DetectedLeak`, `updateTransaction`, `dismissWeeklyBanner`, `completeWeeklyCheckIn`, `appendMessagesToProfile`, `makeId` monotonic + UUID suffixing, and `lastSaveDate` daily streak guarding.
+- **Milestone 2 (Hairline Kernel & Custom Isometric Figures):**
+  - Implemented `src/lib/hairlineKernel.ts` (typed isometric projection, rounded prism/fillet/ring geometry, springs, staggered tweens, `IntersectionObserver` pause, `prefers-reduced-motion` support, and clean `disposer` teardown).
+  - Built `src/lib/hairlineFigures.ts` and `src/components/HairlineFigure.tsx` with two purpose-built interactive figures:
+    - **`savings-pillars`**: 3×4 stepped vault plinth of 12 rounded pillars proportional to goal savings progress, keeping pillar `0` highlighted with `.hi` at `0%` rest and using per-pillar `restZ` `unproj` hit-testing.
+    - **`ledger-riffle`**: 6-card isometric ledger tray mapping the 6 spending categories (`Food & Chai`, `Delivery`, `Commute`, `Subscriptions`, `Study`, `Fun`) with staggered lift tweens and category filter selection.
+- **Milestone 3 (Onboarding Polish & Main App Views):**
+  - Removed the geometric logo tile from `Onboarding.tsx` (using wordmark-only **BuckSave**) and deleted unused Vite starter assets (`src/App.css`, `src/assets/hero.png`, `src/assets/react.svg`, `src/assets/vite.svg`, `public/icons.svg`, `public/favicon.svg`).
+  - Added `goalMode: 'preset' | 'custom'` and `onBlur` target clamping in `Onboarding.tsx`, plus `savings-pillars` isometric preview in Step 3 (`Reality Check`).
+  - Built the responsive shell (`src/App.tsx`, `ProfileMenu.tsx`) and 5 workspace views (`DashboardHome.tsx`, `ExpensesView.tsx`, `LeaksView.tsx`, `WeeklyView.tsx`, `CoachView.tsx`) supporting inline goal/pace editing, `scaleX` progress bar motion, Recharts category chart (`height={220} minWidth={0}`), one-tap `Log skip (+₹unitAmount)`, weekly check-ins, and zero API key inputs in UI.
+
+### 11:36–11:45 — Verification & Targeted Defect Repairs
+- **Goal cost regex word-boundary fix (`src/data/presets.ts`):** Corrected `estimateGoalCost()` regex handling and conversational prefix stripping so decimal suffixes (`2.5k`, `1.5L`) and model numbers (`iPhone 16` → `₹75,000`) resolve accurately while preserving the `>= 500` guard.
+- **Browser favicon 404 fix (`index.html`):** Gate 1 Playwright E2E initially flagged a `404 Not Found` `console.error` for `/favicon.ico` after `public/favicon.svg` removal; resolved by adding `<link rel="icon" href="data:," />` in `index.html` (no logo asset, zero console errors).
+- **Partial legacy `localStorage` profile hydration (`src/store/useBuckSaveStore.ts`):** Added `normalizeProfile`, `normalizeTransaction`, `normalizeMessage`, `normalizeCheckIn`, and `normalizeReminders` so malformed or partial legacy `localStorage` records hydrate safely with valid defaults instead of crashing on render.
+- **Coach double-submit & profile-switch isolation (`src/components/CoachView.tsx`):** Added synchronous `sendingRef` concurrency guard alongside `isSending` state, optimistic post-entry profile snapshot calculation, and `targetProfileId` capture (`onAppendMessagesToProfile(targetProfileId, ...)`) so rapid submissions or profile switches mid-request never drop or cross-contaminate messages.
+- **Static & Browser E2E Verification:** Confirmed `npm run lint` (`oxlint`, 0 errors), `npm run build` (`tsc -b && vite build`, 0 errors), 0 forbidden competition terms or Firebase/Neon references in `index.html`/`src/`, and clean Playwright E2E execution across laptop (`1440x900`) and mobile (`390x844`) viewports with zero horizontal overflow and full persistence across reloads.
+
+### Post-Build — Graphify Repository Map & Git Hygiene
+- Regenerated the Graphify knowledge graph in `graphify-out/` against the completed BuckSave codebase and docs (`README.md`, `research/`, `submission/`, `src/`, `api/`).
+- Added `graphify-out/` to `.gitignore` because `graphify-out/.graphify_root` and report metadata reference local filesystem paths, ensuring `.env.local` and `graphify-out/` remain excluded from git commits.

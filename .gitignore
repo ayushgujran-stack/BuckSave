@@ -31,3 +31,6 @@ dist-ssr
 .claude-flow/logs/
 .claude-flow/sessions/
 .swarm/
+
+# Graphify output (contains local workspace paths)
+graphify-out/

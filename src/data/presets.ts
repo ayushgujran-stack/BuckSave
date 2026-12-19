@@ -1,4 +1,4 @@
-import { GoalPreset, Transaction } from '../types'
+import type { GoalPreset, Transaction } from '../types'
 
 export const GOAL_PRESETS: GoalPreset[] = [
   {
@@ -141,27 +141,92 @@ export function formatINR(value: number): string {
   return `₹${Math.round(value).toLocaleString('en-IN')}`
 }
 
+export function getLocalDateKey(date: Date = new Date()): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function getIsoWeekKey(date: Date = new Date()): string {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const dayNum = d.getDay() || 7
+  d.setDate(d.getDate() + 4 - dayNum)
+  const utcThursday = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  const utcYearStart = Date.UTC(d.getFullYear(), 0, 1)
+  const weekNo = Math.ceil(((utcThursday - utcYearStart) / 86400000 + 1) / 7)
+  return `${d.getFullYear()}-W${String(weekNo).padStart(2, '0')}`
+}
+
+function stripGoalPrefix(raw: string): string {
+  let text = raw.trim()
+  const prefixRe =
+    /^(?:i\s+(?:want|wanna|need|would\s+like)\s+to\s+(?:save\s+up\s+for|save\s+for|buy|get)|saving\s+up\s+for|saving\s+for|save\s+up\s+for|save\s+for|buy|get|manifesting|manifest)\s+(?:(?:a|an|the|my|new)\s+)?/i
+  let prev = ''
+  while (text && text !== prev) {
+    prev = text
+    text = text.replace(prefixRe, '').trim()
+  }
+  if (/^(?:a|an)\s+/i.test(text)) {
+    text = text.replace(/^(?:a|an)\s+/i, '').trim()
+  }
+  return text
+}
+
+function formatGoalLabel(raw: string): string {
+  const cleaned = raw
+    .replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return ''
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+}
+
 export function estimateGoalCost(rawText: string): { label: string; cost: number } {
-  const clean = rawText.trim()
+  const trimmed = rawText.trim()
+  if (!trimmed) return { label: 'My Goal', cost: 15000 }
+
+  const clean = stripGoalPrefix(trimmed) || trimmed
   const lower = clean.toLowerCase()
-  const amountMatch = clean.match(/(\d[\d,]*)\s*(k|K)?/)
-  if (amountMatch) {
-    const num = Number(amountMatch[1].replace(/,/g, ''))
-    const cost = amountMatch[2] ? num * 1000 : num
+
+  const unitMultipliers: Record<string, number> = {
+    k: 1000,
+    l: 100000,
+    lac: 100000,
+    lacs: 100000,
+    lakh: 100000,
+    lakhs: 100000,
+    cr: 10000000,
+    crore: 10000000,
+    crores: 10000000,
+  }
+
+  const amountRe = /(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*(k|l|lac|lacs|lakh|lakhs|cr|crore|crores)?\b/gi
+  for (const match of clean.matchAll(amountRe)) {
+    const num = Number(match[1].replace(/,/g, ''))
+    if (!Number.isFinite(num) || num <= 0) continue
+    const unit = match[2]?.toLowerCase()
+    const multiplier = unit ? unitMultipliers[unit] ?? 1 : 1
+    const cost = Math.round(num * multiplier)
     if (cost >= 500) {
-      const stripped = clean.replace(amountMatch[0], '').replace(/\s+/g, ' ').trim()
-      return { label: stripped || 'Custom Goal', cost }
+      const stripped = clean
+        .replace(match[0], ' ')
+        .replace(/\b(?:for|around|approx|about|worth|under)\b/gi, ' ')
+      const label = formatGoalLabel(stripped)
+      return { label: label || 'Custom Goal', cost }
     }
   }
-  if (lower.includes('iphone') || lower.includes('mac')) return { label: clean, cost: 75000 }
-  if (lower.includes('phone') || lower.includes('mobile')) return { label: clean, cost: 28000 }
-  if (lower.includes('laptop') || lower.includes('pc')) return { label: clean, cost: 55000 }
-  if (lower.includes('abroad') || lower.includes('college') || lower.includes('uni')) return { label: clean, cost: 250000 }
-  if (lower.includes('trip') || lower.includes('goa') || lower.includes('travel')) return { label: clean, cost: 12000 }
-  if (lower.includes('bike') || lower.includes('scoot')) return { label: clean, cost: 85000 }
-  if (lower.includes('concert') || lower.includes('fest') || lower.includes('show')) return { label: clean, cost: 6500 }
-  if (lower.includes('shoe') || lower.includes('sneaker')) return { label: clean, cost: 8000 }
-  if (lower.includes('headphone') || lower.includes('airpod') || lower.includes('earbud')) return { label: clean, cost: 14000 }
-  if (lower.includes('camera')) return { label: clean, cost: 45000 }
-  return { label: clean || 'My Goal', cost: 15000 }
+
+  const niceLabel = formatGoalLabel(clean) || 'My Goal'
+  if (lower.includes('iphone') || lower.includes('mac')) return { label: niceLabel, cost: 75000 }
+  if (lower.includes('phone') || lower.includes('mobile')) return { label: niceLabel, cost: 28000 }
+  if (lower.includes('laptop') || lower.includes('pc')) return { label: niceLabel, cost: 55000 }
+  if (lower.includes('abroad') || lower.includes('college') || lower.includes('uni')) return { label: niceLabel, cost: 250000 }
+  if (lower.includes('trip') || lower.includes('goa') || lower.includes('bali') || lower.includes('travel')) return { label: niceLabel, cost: 12000 }
+  if (lower.includes('bike') || lower.includes('scoot')) return { label: niceLabel, cost: 85000 }
+  if (lower.includes('concert') || lower.includes('fest') || lower.includes('show')) return { label: niceLabel, cost: 6500 }
+  if (lower.includes('shoe') || lower.includes('sneaker')) return { label: niceLabel, cost: 8000 }
+  if (lower.includes('headphone') || lower.includes('airpod') || lower.includes('earbud')) return { label: niceLabel, cost: 14000 }
+  if (lower.includes('camera')) return { label: niceLabel, cost: 45000 }
+  return { label: niceLabel, cost: 15000 }
 }

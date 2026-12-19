@@ -1,5 +1,5 @@
-import { DetectedLeak, ExpenseCategory, Transaction, UserProfile } from '../types'
-import { formatINR } from '../data/presets'
+import type { DetectedLeak, ExpenseCategory, Transaction, UserProfile } from '../types'
+import { LLA_HABIT_TIPS, formatINR } from '../data/presets'
 
 export interface ParsedEntry {
   title: string
@@ -36,7 +36,7 @@ export function parseMessageEntries(input: string): ParsedEntry[] {
   const entries: ParsedEntry[] = []
 
   for (const part of parts) {
-    const match = part.match(/(?:₹|rs\.?|inr)?\s*(\d[\d,]*)/i)
+    const match = part.match(/(?:(?:₹|\b(?:rs\.?|inr))\s*)?(\d[\d,]*)/i)
     if (!match) continue
     const amount = Number(match[1].replace(/,/g, ''))
     if (!amount || amount <= 0) continue
@@ -115,6 +115,7 @@ export function detectLeaks(transactions: Transaction[], goalTarget: number): De
     const isSub = items.some((i) => i.category === 'Subscriptions')
     if (items.length >= 2 || isSub) {
       const total = items.reduce((s, i) => s + i.amount, 0)
+      const unitAmount = Math.max(1, Math.round(total / items.length))
       const weeklyAvg = isSub ? Math.round((total * 12) / 52) : total
       const yearlyCost = weeklyAvg * 52
       const cat = items[0].category
@@ -125,6 +126,7 @@ export function detectLeaks(transactions: Transaction[], goalTarget: number): De
         title: items[0].title,
         category: cat,
         count: items.length,
+        unitAmount,
         weeklyAvg,
         yearlyCost,
         pctOfGoal: goalTarget > 0 ? Math.min(100, Math.round((yearlyCost / goalTarget) * 100)) : 0,
@@ -146,22 +148,73 @@ export function buildCoachReply(
 
   if (entries.length === 0) {
     const lower = rawInput.toLowerCase()
-    if (lower.includes('motivat') || lower.includes('worth') || lower.includes('small')) {
+    if (lower.includes('leak') || lower.includes('waste') || lower.includes('sub') || lower.includes('cut')) {
+      const leaks = detectLeaks(profile.transactions, profile.goalTarget)
+      if (leaks.length > 0) {
+        return {
+          text: `Top leak right now: ${leaks[0].title} (${formatINR(leaks[0].yearlyCost)}/yr). ${leaks[0].swapTip}.`,
+          tag: leaks[0].habitRef,
+          kind: 'tip',
+        }
+      }
+      return {
+        text: `No repeat leaks detected yet, ${firstName}. Log a few daily spends so recurring patterns surface.`,
+        tag: 'Habit 2',
+        kind: 'tip',
+      }
+    }
+    if (lower.includes('bnpl') || lower.includes('borrow') || lower.includes('emi') || lower.includes('pay later')) {
+      const h = LLA_HABIT_TIPS[0]
+      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+    }
+    if (lower.includes('record') || lower.includes('track') || lower.includes('ledger') || lower.includes('receipt')) {
+      const h = LLA_HABIT_TIPS[3]
+      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+    }
+    if (lower.includes('big') || lower.includes('48') || lower.includes('cool') || lower.includes('impulse')) {
+      const h = LLA_HABIT_TIPS[4]
+      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+    }
+    if (lower.includes('invest') || lower.includes('compound') || lower.includes('grow')) {
+      const h = LLA_HABIT_TIPS[5]
+      const projected = compoundValue(profile.weeklySaveTarget * 4, 3)
+      return {
+        text: `${h.title}: ${h.line} At ${formatINR(profile.weeklySaveTarget)}/wk, 3 years at 8% reaches ${formatINR(projected)}.`,
+        tag: `Habit ${h.num}`,
+        kind: 'tip',
+      }
+    }
+    if (lower.includes('bulk') || lower.includes('pack') || lower.includes('pass') || lower.includes('commute')) {
+      const h = LLA_HABIT_TIPS[6]
+      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+    }
+    if (lower.includes('health') || lower.includes('junk') || lower.includes('late') || lower.includes('swiggy') || lower.includes('zomato')) {
+      const h = LLA_HABIT_TIPS[7]
+      return { text: `${h.title}: ${h.line}`, tag: `Habit ${h.num}`, kind: 'tip' }
+    }
+    if (lower.includes('habit') || lower.includes('learn') || lower.includes('tip')) {
+      const idx = profile.messages.length % LLA_HABIT_TIPS.length
+      const h = LLA_HABIT_TIPS[idx]
+      return {
+        text: `Habit ${h.num} (${h.title}): ${h.line}`,
+        tag: `Habit ${h.num}`,
+        kind: 'tip',
+      }
+    }
+    if (lower.includes('goal') || lower.includes('eta') || lower.includes('how long') || lower.includes('left')) {
+      const { remaining, weeks, pct } = getTimeline(profile.goalTarget, profile.savedTotal, profile.weeklySaveTarget)
+      return {
+        text: `${firstName}, ${profile.goalLabel} is at ${pct}% (${formatINR(remaining)} left). At ${formatINR(profile.weeklySaveTarget)}/wk, that is ~${weeks} wks.`,
+        tag: 'Goal',
+        kind: 'tip',
+      }
+    }
+    if (lower.includes('motivat') || lower.includes('worth') || lower.includes('small') || lower.includes('streak')) {
       const { weeks } = getTimeline(profile.goalTarget, profile.savedTotal, profile.weeklySaveTarget)
       return {
         text: `${firstName}, ₹50/day sounds tiny. Over a year it is ₹18,250. Stay on pace and ${profile.goalLabel} hits in ~${weeks} wks.`,
         tag: 'Mindset',
         kind: 'tip',
-      }
-    }
-    if (lower.includes('leak') || lower.includes('waste') || lower.includes('tip')) {
-      const leaks = detectLeaks(profile.transactions, profile.goalTarget)
-      if (leaks.length > 0) {
-        return {
-          text: `Top leak right now: ${leaks[0].title} (${formatINR(leaks[0].yearlyCost)}/yr). Trim half and bank it.`,
-          tag: leaks[0].habitRef,
-          kind: 'tip',
-        }
       }
     }
     return {

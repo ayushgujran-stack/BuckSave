@@ -1,9 +1,27 @@
 import { useEffect, useState } from 'react'
-import { ChatMessage, GoalPreset, ReminderSettings, Transaction, UserProfile } from '../types'
-import { makeDemoTransactions } from '../data/presets'
+import type {
+  ChatMessage,
+  ExpenseCategory,
+  GoalPreset,
+  ReminderSettings,
+  Transaction,
+  UserProfile,
+  WeeklyCheckIn,
+} from '../types'
+import { getLocalDateKey, makeDemoTransactions } from '../data/presets'
 
 const STORAGE_KEY = 'bucksave_profiles_v1'
 const ACTIVE_KEY = 'bucksave_active_id_v1'
+
+let idSeq = 0
+function makeId(prefix: string): string {
+  idSeq += 1
+  const suffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+  return `${prefix}-${idSeq}-${suffix}`
+}
 
 interface CreateProfileInput {
   name: string
@@ -18,14 +36,14 @@ interface CreateProfileInput {
 
 function makeDefaultProfile(input: CreateProfileInput): UserProfile {
   const firstName = input.name.trim().split(' ')[0] || 'friend'
-  const id = input.isDemo ? 'demo-arjun' : `user-${Date.now()}`
+  const id = input.isDemo ? 'demo-arjun' : makeId('user')
   const transactions = input.isDemo ? makeDemoTransactions() : []
   const savedTotal = input.isDemo
     ? 6870
     : 0
 
   const welcomeMsg: ChatMessage = {
-    id: `m-${Date.now()}`,
+    id: makeId('m'),
     role: 'coach',
     text: `Hey ${firstName}. Drop what you spend like "140 cold coffee" or "saved 200".`,
     tag: 'Ready',
@@ -52,7 +70,170 @@ function makeDefaultProfile(input: CreateProfileInput): UserProfile {
       day: 'Sun',
       time: '19:00',
     },
+    weeklyCheckIns: [],
     createdAt: new Date().toISOString(),
+  }
+}
+
+const VALID_GOAL_ICONS = new Set<GoalPreset['icon']>([
+  'smartphone',
+  'plane',
+  'graduation',
+  'laptop',
+  'music',
+  'shield',
+  'sparkles',
+])
+
+const VALID_CATEGORIES = new Set<ExpenseCategory>([
+  'Food & Chai',
+  'Delivery',
+  'Commute',
+  'Subscriptions',
+  'Study',
+  'Fun',
+  'Savings',
+])
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val)
+}
+
+function posNum(val: unknown, fallback: number, min = 0): number {
+  return typeof val === 'number' && Number.isFinite(val) && val >= min ? val : fallback
+}
+
+function normalizeReminders(raw: unknown): ReminderSettings {
+  const r = isPlainRecord(raw) ? raw : {}
+  const day =
+    r.day === 'Sun' || r.day === 'Mon' || r.day === 'Fri' || r.day === 'Sat' ? r.day : 'Sun'
+  const time = typeof r.time === 'string' && /^\d{2}:\d{2}$/.test(r.time) ? r.time : '19:00'
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : true,
+    day,
+    time,
+    ...(typeof r.lastTested === 'string' ? { lastTested: r.lastTested } : {}),
+    ...(typeof r.dismissedWeek === 'string' ? { dismissedWeek: r.dismissedWeek } : {}),
+    ...(typeof r.lastCheckInWeek === 'string' ? { lastCheckInWeek: r.lastCheckInWeek } : {}),
+    ...(typeof r.lastCheckInAt === 'string' ? { lastCheckInAt: r.lastCheckInAt } : {}),
+  }
+}
+
+function normalizeTransaction(raw: unknown, fallbackDate: string): Transaction | null {
+  if (!isPlainRecord(raw)) return null
+  if (typeof raw.title !== 'string' || !raw.title.trim()) return null
+  const amount = typeof raw.amount === 'number' && Number.isFinite(raw.amount) && raw.amount > 0 ? raw.amount : null
+  if (amount === null) return null
+  const type = raw.type === 'save' || raw.type === 'spend' ? raw.type : 'spend'
+  const category =
+    typeof raw.category === 'string' && VALID_CATEGORIES.has(raw.category as ExpenseCategory)
+      ? (raw.category as ExpenseCategory)
+      : type === 'save'
+      ? 'Savings'
+      : 'Fun'
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId('tx'),
+    title: raw.title,
+    amount,
+    category,
+    type,
+    date: typeof raw.date === 'string' && raw.date ? raw.date : fallbackDate,
+    ...(typeof raw.recurring === 'boolean' ? { recurring: raw.recurring } : {}),
+    ...(typeof raw.note === 'string' ? { note: raw.note } : {}),
+  }
+}
+
+function normalizeMessage(raw: unknown, fallbackDate: string): ChatMessage | null {
+  if (!isPlainRecord(raw)) return null
+  if (typeof raw.text !== 'string') return null
+  const role = raw.role === 'user' || raw.role === 'coach' ? raw.role : 'coach'
+  const kind =
+    raw.kind === 'spend' || raw.kind === 'save' || raw.kind === 'goal' || raw.kind === 'tip'
+      ? raw.kind
+      : undefined
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : makeId('msg'),
+    role,
+    text: raw.text,
+    ...(typeof raw.tag === 'string' ? { tag: raw.tag } : {}),
+    ...(typeof raw.amount === 'number' && Number.isFinite(raw.amount) ? { amount: raw.amount } : {}),
+    ...(kind ? { kind } : {}),
+    timestamp: typeof raw.timestamp === 'string' && raw.timestamp ? raw.timestamp : fallbackDate,
+  }
+}
+
+function normalizeCheckIn(raw: unknown, fallbackDate: string): WeeklyCheckIn | null {
+  if (!isPlainRecord(raw)) return null
+  if (typeof raw.weekKey !== 'string' || !raw.weekKey) return null
+  return {
+    weekKey: raw.weekKey,
+    completedAt:
+      typeof raw.completedAt === 'string' && raw.completedAt ? raw.completedAt : fallbackDate,
+    spentThisWeek: posNum(raw.spentThisWeek, 0, 0),
+    savedThisWeek: posNum(raw.savedThisWeek, 0, 0),
+    habitNum: Math.min(9, Math.max(1, Math.floor(posNum(raw.habitNum, 1, 1)))),
+    ...(typeof raw.note === 'string' ? { note: raw.note } : {}),
+  }
+}
+
+function normalizeProfile(raw: unknown): UserProfile | null {
+  if (!isPlainRecord(raw)) return null
+  if (typeof raw.id !== 'string' || !raw.id.trim()) return null
+  if (typeof raw.name !== 'string' || !raw.name.trim()) return null
+
+  const nowIso = new Date().toISOString()
+  const createdAt =
+    typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : nowIso
+  const goalTarget = posNum(raw.goalTarget, 28000, 500)
+  const weeklySaveTarget = posNum(raw.weeklySaveTarget, 800, 100)
+  const weeklyWasteEstimate = posNum(raw.weeklyWasteEstimate, weeklySaveTarget, 100)
+  const weeklySpendCap = posNum(
+    raw.weeklySpendCap,
+    Math.max(800, Math.round(weeklyWasteEstimate * 1.4)),
+    100
+  )
+  const goalIcon =
+    typeof raw.goalIcon === 'string' && VALID_GOAL_ICONS.has(raw.goalIcon as GoalPreset['icon'])
+      ? (raw.goalIcon as GoalPreset['icon'])
+      : 'smartphone'
+
+  const transactions = Array.isArray(raw.transactions)
+    ? raw.transactions
+        .map((t) => normalizeTransaction(t, createdAt))
+        .filter((t): t is Transaction => t !== null)
+    : []
+
+  const messages = Array.isArray(raw.messages)
+    ? raw.messages
+        .map((m) => normalizeMessage(m, createdAt))
+        .filter((m): m is ChatMessage => m !== null)
+    : []
+
+  const weeklyCheckIns = Array.isArray(raw.weeklyCheckIns)
+    ? raw.weeklyCheckIns
+        .map((c) => normalizeCheckIn(c, createdAt))
+        .filter((c): c is WeeklyCheckIn => c !== null)
+    : []
+
+  return {
+    id: raw.id.trim(),
+    name: raw.name.trim(),
+    goalLabel:
+      typeof raw.goalLabel === 'string' && raw.goalLabel.trim() ? raw.goalLabel.trim() : 'New Phone',
+    goalId: typeof raw.goalId === 'string' && raw.goalId.trim() ? raw.goalId.trim() : 'phone',
+    goalIcon,
+    goalTarget,
+    weeklyWasteEstimate,
+    weeklySaveTarget,
+    weeklySpendCap,
+    savedTotal: posNum(raw.savedTotal, 0, 0),
+    streakDays: Math.floor(posNum(raw.streakDays, 0, 0)),
+    transactions,
+    messages,
+    reminders: normalizeReminders(raw.reminders),
+    createdAt,
+    ...(typeof raw.lastSaveDate === 'string' ? { lastSaveDate: raw.lastSaveDate } : {}),
+    weeklyCheckIns,
   }
 }
 
@@ -61,7 +242,10 @@ function loadProfiles(): UserProfile[] {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .map((item) => normalizeProfile(item))
+      .filter((p): p is UserProfile => p !== null)
   } catch {
     return []
   }
@@ -133,10 +317,12 @@ export function useBuckSaveStore() {
   }
 
   const addTransactions = (items: Omit<Transaction, 'id' | 'date'>[]) => {
-    const now = new Date().toISOString()
-    const created: Transaction[] = items.map((item, idx) => ({
+    const nowDate = new Date()
+    const now = nowDate.toISOString()
+    const todayKey = getLocalDateKey(nowDate)
+    const created: Transaction[] = items.map((item) => ({
       ...item,
-      id: `tx-${Date.now()}-${idx}`,
+      id: makeId('tx'),
       date: now,
     }))
     const saveDelta = created
@@ -146,13 +332,39 @@ export function useBuckSaveStore() {
     updateActive((p) => ({
       ...p,
       savedTotal: p.savedTotal + saveDelta,
-      streakDays: saveDelta > 0 ? Math.max(1, p.streakDays + 1) : p.streakDays,
+      streakDays:
+        saveDelta > 0 && p.lastSaveDate !== todayKey
+          ? Math.max(1, p.streakDays + 1)
+          : p.streakDays,
+      lastSaveDate: saveDelta > 0 ? todayKey : p.lastSaveDate,
       transactions: [...created, ...p.transactions],
     }))
   }
 
   const quickSave = (amount: number, title = 'Quick save') => {
     addTransactions([{ title, amount, category: 'Savings', type: 'save' }])
+  }
+
+  const updateTransaction = (
+    txId: string,
+    patch: Partial<Pick<Transaction, 'title' | 'amount' | 'category' | 'recurring' | 'note'>>
+  ) => {
+    updateActive((p) => {
+      let saveAmountDiff = 0
+      const nextTransactions = p.transactions.map((t) => {
+        if (t.id !== txId) return t
+        const nextAmount = typeof patch.amount === 'number' ? patch.amount : t.amount
+        if (t.type === 'save') {
+          saveAmountDiff = nextAmount - t.amount
+        }
+        return { ...t, ...patch, amount: nextAmount }
+      })
+      return {
+        ...p,
+        savedTotal: Math.max(0, p.savedTotal + saveAmountDiff),
+        transactions: nextTransactions,
+      }
+    })
   }
 
   const deleteTransaction = (txId: string) => {
@@ -167,17 +379,26 @@ export function useBuckSaveStore() {
     })
   }
 
-  const appendMessages = (msgs: Omit<ChatMessage, 'id' | 'timestamp'>[]) => {
+  const appendMessagesToProfile = (
+    profileId: string,
+    msgs: Omit<ChatMessage, 'id' | 'timestamp'>[]
+  ) => {
     const now = new Date().toISOString()
-    const created: ChatMessage[] = msgs.map((m, idx) => ({
+    const created: ChatMessage[] = msgs.map((m) => ({
       ...m,
-      id: `msg-${Date.now()}-${idx}`,
+      id: makeId('msg'),
       timestamp: now,
     }))
-    updateActive((p) => ({
-      ...p,
-      messages: [...p.messages, ...created],
-    }))
+    setProfiles((prev) =>
+      prev.map((p) =>
+        p.id === profileId ? { ...p, messages: [...p.messages, ...created] } : p
+      )
+    )
+  }
+
+  const appendMessages = (msgs: Omit<ChatMessage, 'id' | 'timestamp'>[]) => {
+    if (!activeId) return
+    appendMessagesToProfile(activeId, msgs)
   }
 
   const updateGoal = (patch: Partial<Pick<UserProfile, 'goalLabel' | 'goalTarget' | 'weeklySaveTarget' | 'weeklyWasteEstimate' | 'weeklySpendCap'>>) => {
@@ -186,6 +407,91 @@ export function useBuckSaveStore() {
 
   const updateReminders = (patch: Partial<ReminderSettings>) => {
     updateActive((p) => ({ ...p, reminders: { ...p.reminders, ...patch } }))
+  }
+
+  const dismissWeeklyBanner = (weekKey: string) => {
+    updateActive((p) => ({
+      ...p,
+      reminders: {
+        ...p.reminders,
+        dismissedWeek: weekKey,
+      },
+    }))
+  }
+
+  const completeWeeklyCheckIn = (input: {
+    weekKey: string
+    savedAmount?: number
+    habitNum: number
+    note?: string
+  }) => {
+    const nowDate = new Date()
+    const nowIso = nowDate.toISOString()
+    const todayKey = getLocalDateKey(nowDate)
+    const windowStart = new Date(
+      nowDate.getFullYear(),
+      nowDate.getMonth(),
+      nowDate.getDate() - 6
+    ).getTime()
+    const extraSave = input.savedAmount && input.savedAmount > 0 ? Math.round(input.savedAmount) : 0
+    const cleanNote = input.note?.trim() || undefined
+
+    updateActive((p) => {
+      let spentThisWeek = 0
+      let savedThisWeek = 0
+      for (const tx of p.transactions) {
+        if (new Date(tx.date).getTime() >= windowStart) {
+          if (tx.type === 'spend') spentThisWeek += tx.amount
+          else savedThisWeek += tx.amount
+        }
+      }
+
+      const extraTx: Transaction[] =
+        extraSave > 0
+          ? [
+              {
+                id: makeId('tx'),
+                title: 'Weekly check-in stash',
+                amount: extraSave,
+                category: 'Savings',
+                type: 'save',
+                date: nowIso,
+                note: cleanNote,
+              },
+            ]
+          : []
+
+      const entry: WeeklyCheckIn = {
+        weekKey: input.weekKey,
+        completedAt: nowIso,
+        spentThisWeek,
+        savedThisWeek: savedThisWeek + extraSave,
+        habitNum: input.habitNum,
+        note: cleanNote,
+      }
+
+      const nextCheckIns = [
+        entry,
+        ...(p.weeklyCheckIns || []).filter((c) => c.weekKey !== input.weekKey),
+      ]
+
+      return {
+        ...p,
+        savedTotal: p.savedTotal + extraSave,
+        streakDays:
+          extraSave > 0 && p.lastSaveDate !== todayKey
+            ? Math.max(1, p.streakDays + 1)
+            : p.streakDays,
+        lastSaveDate: extraSave > 0 ? todayKey : p.lastSaveDate,
+        transactions: [...extraTx, ...p.transactions],
+        weeklyCheckIns: nextCheckIns,
+        reminders: {
+          ...p.reminders,
+          lastCheckInWeek: input.weekKey,
+          lastCheckInAt: nowIso,
+        },
+      }
+    })
   }
 
   const deleteProfile = (id: string) => {
@@ -201,10 +507,14 @@ export function useBuckSaveStore() {
     switchProfile,
     addTransactions,
     quickSave,
+    updateTransaction,
     deleteTransaction,
     appendMessages,
+    appendMessagesToProfile,
     updateGoal,
     updateReminders,
+    dismissWeeklyBanner,
+    completeWeeklyCheckIn,
     deleteProfile,
   }
 }

@@ -1,0 +1,423 @@
+import { useState, type FormEvent } from 'react'
+import { ArrowRight, Bell, Check, Pencil, Plus, RefreshCw, X } from 'lucide-react'
+import { LLA_HABIT_TIPS, MOTIVATION_LINES, formatINR, getIsoWeekKey } from '../data/presets'
+import { getTimeline } from '../lib/coachEngine'
+import type { TabId, UserProfile } from '../types'
+import { GoalIcon } from './GoalIcon'
+import { HairlineFigure } from './HairlineFigure'
+
+interface Props {
+  profile: UserProfile
+  onQuickSave: (amount: number, title?: string) => void
+  onUpdateGoal: (
+    patch: Partial<Pick<UserProfile, 'goalLabel' | 'goalTarget' | 'weeklySaveTarget'>>,
+  ) => void
+  onDismissBanner: (weekKey: string) => void
+  onGoTab: (tab: TabId) => void
+}
+
+export function DashboardHome({
+  profile,
+  onQuickSave,
+  onUpdateGoal,
+  onDismissBanner,
+  onGoTab,
+}: Props) {
+  const firstName = profile.name.split(' ')[0] || 'friend'
+  const currentWeek = getIsoWeekKey()
+  const showReminderBanner =
+    profile.reminders.enabled &&
+    profile.reminders.lastCheckInWeek !== currentWeek &&
+    profile.reminders.dismissedWeek !== currentWeek
+
+  const { remaining, weeks, pct } = getTimeline(
+    profile.goalTarget,
+    profile.savedTotal,
+    profile.weeklySaveTarget,
+  )
+  const progressRatio = profile.goalTarget > 0 ? Math.min(1, profile.savedTotal / profile.goalTarget) : 0
+
+  const [customAmount, setCustomAmount] = useState('')
+  const [customNote, setCustomNote] = useState('')
+  const [habitIdx, setHabitIdx] = useState(0)
+
+  const [editingGoal, setEditingGoal] = useState(false)
+  const [draftLabel, setDraftLabel] = useState(profile.goalLabel)
+  const [draftTarget, setDraftTarget] = useState(String(profile.goalTarget))
+  const [draftWeekly, setDraftWeekly] = useState(String(profile.weeklySaveTarget))
+
+  const openEditor = () => {
+    setDraftLabel(profile.goalLabel)
+    setDraftTarget(String(profile.goalTarget))
+    setDraftWeekly(String(profile.weeklySaveTarget))
+    setEditingGoal(true)
+  }
+
+  const handleSaveGoalEdit = (e: FormEvent) => {
+    e.preventDefault()
+    const nextLabel = draftLabel.trim() || profile.goalLabel
+    const nextTarget = Math.max(500, Math.round(Number(draftTarget) || profile.goalTarget))
+    const nextWeekly = Math.max(100, Math.round(Number(draftWeekly) || profile.weeklySaveTarget))
+    onUpdateGoal({
+      goalLabel: nextLabel,
+      goalTarget: nextTarget,
+      weeklySaveTarget: nextWeekly,
+    })
+    setEditingGoal(false)
+  }
+
+  const handleCustomSave = (e: FormEvent) => {
+    e.preventDefault()
+    const amt = Math.round(Number(customAmount))
+    if (!Number.isFinite(amt) || amt <= 0) return
+    onQuickSave(amt, customNote.trim() || 'Custom save')
+    setCustomAmount('')
+    setCustomNote('')
+  }
+
+  const habit = LLA_HABIT_TIPS[habitIdx]
+  const motivation = MOTIVATION_LINES[habitIdx % MOTIVATION_LINES.length]
+  const recentTx = profile.transactions.slice(0, 4)
+
+  return (
+    <div className="space-y-6 animate-rise">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <p className="font-mono text-xs text-ink-muted">Dashboard · {currentWeek}</p>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-ink truncate">
+            {firstName}'s Goal — {profile.goalLabel}
+          </h1>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs font-mono text-ink-muted tabular-nums">
+          <span>
+            Streak <strong className="font-semibold text-ink">{profile.streakDays}d</strong>
+          </span>
+          <span>·</span>
+          <span>
+            Pace <strong className="font-semibold text-ink">{formatINR(profile.weeklySaveTarget)}/wk</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* In-App Weekly Reminder Banner */}
+      {showReminderBanner && (
+        <div
+          role="region"
+          aria-label="Weekly check-in reminder"
+          className="rounded-2xl bg-card border border-hairline-strong p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-accent-soft text-accent flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4" strokeWidth={1.5} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-ink">
+                Weekly check-in ready for {firstName}
+              </div>
+              <div className="text-xs text-ink-secondary mt-0.5">
+                Cadence <span className="font-mono text-ink">{profile.reminders.day} · {profile.reminders.time}</span> · Target{' '}
+                <span className="font-mono font-semibold tabular-nums text-ink">
+                  {formatINR(profile.weeklySaveTarget)}/wk
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onDismissBanner(currentWeek)}
+              className="btn-press h-9 px-3.5 rounded-xl bg-raised border border-hairline text-xs font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
+            >
+              Later
+            </button>
+            <button
+              type="button"
+              onClick={() => onGoTab('weekly')}
+              className="btn-press h-9 px-4 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              Check in
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Asymmetric 12-col primary workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left 7 cols: Progress Hero + Hairline Vault */}
+        <section className="lg:col-span-7 rounded-2xl bg-card border border-hairline p-5 sm:p-6 space-y-5 min-w-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-raised border border-hairline flex items-center justify-center text-accent shrink-0">
+                <GoalIcon icon={profile.goalIcon} className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-mono text-ink-muted">Saved toward goal</div>
+                <div className="text-2xl sm:text-3xl font-semibold font-mono tabular-nums text-ink truncate">
+                  {formatINR(profile.savedTotal)}
+                  <span className="text-sm font-normal text-ink-muted ml-2">
+                    / {formatINR(profile.goalTarget)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={editingGoal ? () => setEditingGoal(false) : openEditor}
+              className="btn-press h-8 px-3 rounded-lg bg-raised border border-hairline hover:border-hairline-strong text-xs font-medium text-ink-secondary hover:text-ink flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              {editingGoal ? (
+                <>
+                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Close
+                </>
+              ) : (
+                <>
+                  <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Edit goal & pace
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Inline Goal & Pace Drawer */}
+          {editingGoal && (
+            <form
+              onSubmit={handleSaveGoalEdit}
+              className="p-4 rounded-xl bg-raised border border-hairline-strong space-y-3"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="edit-goal-label" className="block text-[11px] font-mono text-ink-muted mb-1">
+                    Goal name
+                  </label>
+                  <input
+                    id="edit-goal-label"
+                    type="text"
+                    value={draftLabel}
+                    onChange={(e) => setDraftLabel(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-card border border-hairline text-xs text-ink focus:outline-none focus:border-ink"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="edit-goal-target" className="block text-[11px] font-mono text-ink-muted mb-1">
+                    Target (₹)
+                  </label>
+                  <input
+                    id="edit-goal-target"
+                    type="number"
+                    min={500}
+                    step={500}
+                    value={draftTarget}
+                    onChange={(e) => setDraftTarget(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-card border border-hairline text-xs font-mono tabular-nums text-ink focus:outline-none focus:border-ink"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="edit-weekly-pace" className="block text-[11px] font-mono text-ink-muted mb-1">
+                    Weekly pace (₹)
+                  </label>
+                  <input
+                    id="edit-weekly-pace"
+                    type="number"
+                    min={100}
+                    step={50}
+                    value={draftWeekly}
+                    onChange={(e) => setDraftWeekly(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg bg-card border border-hairline text-xs font-mono tabular-nums text-ink focus:outline-none focus:border-ink"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className="btn-press h-8 px-4 rounded-lg bg-accent hover:bg-accent-hover text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  Save changes
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Progress Bar */}
+          <div className="space-y-2">
+            <div
+              role="progressbar"
+              aria-label="Savings goal progress"
+              aria-valuenow={pct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              className="h-3 w-full rounded-full bg-raised overflow-hidden border border-hairline"
+            >
+              <div
+                className="h-full w-full bg-accent progress-fill"
+                style={{ transform: `scaleX(${pct / 100})` }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+              <span className="font-semibold text-accent">{pct}% funded</span>
+              <span className="text-ink-secondary">
+                {remaining === 0
+                  ? 'Goal funded'
+                  : `${formatINR(remaining)} left · ${weeks} wks at ${formatINR(profile.weeklySaveTarget)}/wk`}
+              </span>
+            </div>
+          </div>
+
+          {/* Hairline Isometric Vault */}
+          <div className="pt-2 border-t border-hairline">
+            <HairlineFigure
+              figure="savings-pillars"
+              progressRatio={progressRatio}
+              label="Milestone vault"
+              autoTour={false}
+            />
+          </div>
+        </section>
+
+        {/* Right 5 cols: Quick Save + Habit Pulse + Recent */}
+        <div className="lg:col-span-5 space-y-5 min-w-0">
+          {/* Quick Save */}
+          <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">Quick save</h2>
+              <span className="text-xs font-mono text-ink-muted">Instant stash</span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[100, 250, 500].map((amt) => (
+                <button
+                  key={amt}
+                  type="button"
+                  onClick={() => onQuickSave(amt, `Quick save ₹${amt}`)}
+                  className="btn-press h-11 rounded-xl bg-raised border border-hairline hover:border-accent text-sm font-mono font-semibold tabular-nums text-ink cursor-pointer"
+                >
+                  +{formatINR(amt)}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleCustomSave} className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={customAmount}
+                onChange={(e) => setCustomAmount(e.target.value)}
+                placeholder="Amount (₹)"
+                aria-label="Custom save amount"
+                className="w-full sm:w-28 h-10 px-3 rounded-xl bg-raised border border-hairline text-sm font-mono tabular-nums text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+              />
+              <input
+                type="text"
+                value={customNote}
+                onChange={(e) => setCustomNote(e.target.value)}
+                placeholder="Note (e.g. Skipped cab)"
+                aria-label="Save note"
+                className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
+              />
+              <button
+                type="submit"
+                disabled={!customAmount || Number(customAmount) <= 0}
+                className="btn-press h-10 px-4 rounded-xl bg-accent hover:bg-accent-hover text-canvas text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed shrink-0"
+              >
+                <Plus className="w-4 h-4" strokeWidth={1.5} />
+                Log
+              </button>
+            </form>
+          </section>
+
+          {/* Habit Pulse (LLA 9 Habits) */}
+          <section className="rounded-2xl bg-card border border-hairline p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-mono text-ink-muted">
+                Habit pulse · {habit.num}/9
+              </span>
+              <button
+                type="button"
+                onClick={() => setHabitIdx((i) => (i + 1) % LLA_HABIT_TIPS.length)}
+                className="btn-press h-7 px-2.5 rounded-lg bg-raised border border-hairline hover:border-hairline-strong text-[11px] font-medium text-ink-secondary hover:text-ink flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" strokeWidth={1.5} />
+                Next habit
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-sm font-semibold text-ink">
+                Habit {habit.num} · {habit.title}
+              </div>
+              <p className="text-sm text-ink-secondary leading-relaxed">{habit.line}</p>
+              <p className="text-xs font-mono text-accent pt-1">{motivation}</p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {LLA_HABIT_TIPS.map((item, idx) => (
+                <button
+                  key={item.num}
+                  type="button"
+                  onClick={() => setHabitIdx(idx)}
+                  aria-label={`Habit ${item.num}: ${item.title}`}
+                  className={`btn-press w-7 h-7 rounded-lg text-xs font-mono tabular-nums border cursor-pointer ${
+                    idx === habitIdx
+                      ? 'bg-ink text-canvas border-ink font-semibold'
+                      : 'bg-raised text-ink-muted border-hairline hover:text-ink'
+                  }`}
+                >
+                  {item.num}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Recent Activity Preview */}
+          <section className="rounded-2xl bg-card border border-hairline p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-ink">Recent activity</h2>
+              <button
+                type="button"
+                onClick={() => onGoTab('expenses')}
+                className="text-xs font-medium text-ink-secondary hover:text-ink surface-transition cursor-pointer"
+              >
+                All ledger
+              </button>
+            </div>
+
+            {recentTx.length === 0 ? (
+              <p className="text-xs text-ink-muted py-2">
+                No entries yet. Log a quick save or add an expense.
+              </p>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {recentTx.map((tx) => (
+                  <div key={tx.id} className="py-2.5 flex items-center justify-between gap-3 min-w-0">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium text-ink truncate">{tx.title}</div>
+                      <div className="text-[11px] font-mono text-ink-muted truncate">
+                        {tx.category}
+                      </div>
+                    </div>
+                    <div
+                      className={`text-xs font-mono font-semibold tabular-nums shrink-0 ${
+                        tx.type === 'save' ? 'text-accent' : 'text-ink-secondary'
+                      }`}
+                    >
+                      {tx.type === 'save' ? '+' : '-'}
+                      {formatINR(tx.amount)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}
