@@ -54,9 +54,3 @@ npm run lint     # Scoped oxlint (src/, api/, vite.config.ts)
 npm run build    # Strict tsc -b && vite build
 npm run preview  # Preview production build
 ```
-
-### Server-Side Gemini Setup
-
-1. Copy `.env.example` to `.env.local` (never commit `.env.local`).
-2. Add `GEMINI_API_KEY=your_key` in `.env.local` (and in **Vercel → Settings → Environment Variables** when deploying).
-3. Restart `npm run dev` so Vite loads `.env.local` server-side. No API key input is ever shown in the browser UI.
