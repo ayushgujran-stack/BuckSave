@@ -93,7 +93,7 @@ export function WeeklyView({ profile, onCompleteCheckIn, onUpdateReminders }: Pr
               className="btn-press h-9 px-3.5 rounded-xl bg-ink text-canvas text-xs font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
-              Play BuckSave Wrapped
+              Play StackBucks Wrapped
             </button>
           ) : (
             <span

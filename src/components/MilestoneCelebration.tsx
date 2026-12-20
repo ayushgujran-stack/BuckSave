@@ -27,7 +27,7 @@ interface ConfettiParticle {
   gravity: number
 }
 
-// Strictly monochrome + BuckSave accent green (#4CC38A)
+// Strictly monochrome + StackBucks accent green (#4CC38A)
 const PALETTE = ['#4CC38A', '#4CC38A', '#86efac', '#ffffff', '#e4e4e7', '#71717a']
 
 const MILESTONE_CONFIG: Record<

@@ -125,7 +125,7 @@ export function App() {
       )}
       {/* Mobile Top Bar (< 768px) */}
       <header className="md:hidden sticky top-0 z-30 h-14 px-4 pt-[env(safe-area-inset-top)] bg-card/95 backdrop-blur-sm border-b border-hairline flex items-center justify-between gap-3">
-        <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
+        <span className="text-[17px] font-semibold tracking-tight text-ink">StackBucks</span>
         <ProfileMenu
           profiles={profiles}
           activeProfile={activeProfile}
@@ -146,7 +146,7 @@ export function App() {
       <aside className="hidden md:flex md:flex-col md:justify-between md:w-60 md:shrink-0 md:sticky md:top-0 md:h-screen bg-card border-r border-hairline p-4">
         <div className="space-y-6">
           <div className="px-1 pt-1">
-            <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
+            <span className="text-[17px] font-semibold tracking-tight text-ink">StackBucks</span>
           </div>
 
           <ProfileMenu

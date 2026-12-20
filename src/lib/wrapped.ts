@@ -212,7 +212,7 @@ export async function renderWrappedSharePng(stats: WrappedStats): Promise<Blob |
   // Top header wordmark
   ctx.fillStyle = '#fafafa'
   ctx.font = '700 44px "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif'
-  ctx.fillText('BuckSave Wrapped', 88, 152)
+  ctx.fillText('StackBucks Wrapped', 88, 152)
 
   ctx.fillStyle = '#b8f24d'
   ctx.font = '600 30px "JetBrains Mono", ui-monospace, monospace'
@@ -326,7 +326,7 @@ export async function renderWrappedSharePng(stats: WrappedStats): Promise<Blob |
   ctx.textAlign = 'right'
   ctx.fillStyle = '#b8f24d'
   ctx.font = '600 28px "JetBrains Mono", ui-monospace, monospace'
-  ctx.fillText('bucksave', 992, 1796)
+  ctx.fillText('stackbucks', 992, 1796)
 
   return await new Promise<Blob | null>((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png')

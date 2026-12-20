@@ -1,8 +1,8 @@
-# BuckSave
+# StackBucks
 
 **Spend less. Manifest more.**
 
-BuckSave is a responsive student budget and savings coach built around Indian UPI micro-spending realities (`₹`). It turns scattered daily spends into visible progress toward concrete goals using natural-language and voice logging, recurring leak & subscription tracking, a weekly check-in habit loop, and **BuckSave Wrapped** shareable recaps.
+StackBucks is a responsive student budget and savings coach built around Indian UPI micro-spending realities (`₹`). It turns scattered daily spends into visible progress toward concrete goals using natural-language and voice logging, recurring leak & subscription tracking, a weekly check-in habit loop, and **StackBucks Wrapped** shareable recaps.
 
 ---
 
@@ -21,11 +21,11 @@ BuckSave is a responsive student budget and savings coach built around Indian UP
   - **Smart Word-Boundary Categorizer & Trade-Off Calculator:** Protects digit commas (`17,000`), avoids logging hypotheticals/questions as fake spends, and computes exact lump-sum vs. recurring comparisons offline or via Gemini.
 - **Unified Leak Radar & Subs & Bills Tracker**
   - `detectAllLeaks(profile)` merges repeated/recurring/subscription transactions **and** active bills from **Subs & Bills** (`Sub`, `Internet`, `Living` with `Monthly`, `Yearly`, or `Custom` cycles and `Keep` / `Maybe drop` / `Dropped` audit status).
-  - Live leak counters stay synced across **Home**, **Leaks**, **Weekly**, **Coach**, and **BuckSave Wrapped**, with one-tap **`Skipped it`** savings logging and live `Skipped Nx` badges.
+  - Live leak counters stay synced across **Home**, **Leaks**, **Weekly**, **Coach**, and **StackBucks Wrapped**, with one-tap **`Skipped it`** savings logging and live `Skipped Nx` badges.
 - **Consecutive-Day Streak & Plain-English Playbook**
   - `computeConsecutiveStreak()` derives streaks strictly from unique calendar days with saves or leak skips (`0d` at start, never double-counts same-day saves, resets on missed days).
   - Plain-English **Playbook** adapts 9 practical money habits with zero jargon.
-- **BuckSave Wrapped (Vibrant Multi-Color Story Recap)**
+- **StackBucks Wrapped (Vibrant Multi-Color Story Recap)**
   - Launches from the weekly notification banner on **Home** (or replay inside **Weekly**) — zero extra nav tab.
   - 5 animated slides with bold multi-color gradients and a real-time 60fps HTML5 `<canvas>` particle system, culminating in a downloadable/shareable **1080×1920 PNG** Instagram Story card.
 - **Local Multi-Profile Persistence**

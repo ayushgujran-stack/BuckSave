@@ -248,7 +248,7 @@ export function Onboarding({
   return (
     <div className="min-h-dvh bg-canvas flex flex-col px-4 py-5 sm:px-6 sm:py-8 md:px-12 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="max-w-4xl w-full mx-auto flex items-center justify-between gap-4">
-        <span className="text-[17px] font-semibold tracking-tight text-ink">BuckSave</span>
+        <span className="text-[17px] font-semibold tracking-tight text-ink">StackBucks</span>
 
         <div className="flex items-center gap-2" aria-label={`Step ${step} of 3`}>
           {[1, 2, 3].map((n) => (

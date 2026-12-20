@@ -143,11 +143,11 @@ export function DashboardHome({
         </div>
       </div>
 
-      {/* In-App Weekly Reminder Notification (Tap to play BuckSave Wrapped) */}
+      {/* In-App Weekly Reminder Notification (Tap to play StackBucks Wrapped) */}
       {showReminderBanner && (
         <div
           role="region"
-          aria-label="Weekly BuckSave Wrapped notification"
+          aria-label="Weekly StackBucks Wrapped notification"
           className="rounded-2xl bg-card border border-hairline-strong p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <button
@@ -160,7 +160,7 @@ export function DashboardHome({
             </div>
             <div className="min-w-0">
               <div className="text-sm font-semibold text-ink group-hover:text-accent surface-transition">
-                BuckSave Wrapped is ready, {firstName}
+                StackBucks Wrapped is ready, {firstName}
               </div>
               <div className="text-xs text-ink-secondary mt-0.5">
                 Tap to play your {currentWeek} recap · Target{' '}

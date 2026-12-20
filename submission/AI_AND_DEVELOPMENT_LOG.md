@@ -327,6 +327,10 @@
 
 ### 00:08 — Anti-Repetition & Varied AI Coach Openers (`api/coach.ts`, `vite.config.ts`, `coachEngine.ts`, `useBuckSaveStore.ts`)
 - Passed the last 3 Coach replies (`recentReplies`) to Gemini with explicit anti-repetition guidance (never start every turn with `"Real talk"`, `"Yo"`, or `"Logged"`), raised temperature `0.72 → 0.92`, and varied the initial profile welcome message across 3 natural openers.
+
+### 07:16 — Rebrand: BuckSave → StackBucks
+- Renamed all user-facing brand strings (`index.html`, `package.json`, `package-lock.json`, `README.md`, `App.tsx`, `Onboarding.tsx`, `DashboardHome.tsx`, `CoachView.tsx`, `WeeklyView.tsx`, `WrappedModal.tsx`, `src/lib/wrapped.ts`, `api/coach.ts`, `vite.config.ts`) to **StackBucks** / **StackBucks Wrapped** (`stackbucks-wrapped-*.png`).
+- Kept existing `localStorage` keys (`bucksave_profiles_v1`, `bucksave_active_id_v1`) unchanged so previously saved local profiles stay intact.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator

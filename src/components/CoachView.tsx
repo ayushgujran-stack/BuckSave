@@ -231,7 +231,7 @@ export function CoachView({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder='Drop "140 cold coffee" or "saved 250"'
-            aria-label="Message BuckSave coach"
+            aria-label="Message StackBucks coach"
             disabled={isSending}
             className="flex-1 min-w-0 h-11 sm:h-10 px-3.5 sm:px-3 rounded-xl bg-raised border border-hairline text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-ink"
           />

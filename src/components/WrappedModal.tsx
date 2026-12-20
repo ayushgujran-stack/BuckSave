@@ -304,7 +304,7 @@ export function WrappedModal({ profile, onClose }: Props) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `bucksave-wrapped-${stats.weekKey}.png`
+    a.download = `stackbucks-wrapped-${stats.weekKey}.png`
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -321,7 +321,7 @@ export function WrappedModal({ profile, onClose }: Props) {
         setShareNote('Could not generate card.')
         return
       }
-      const file = new File([blob], `bucksave-wrapped-${stats.weekKey}.png`, { type: 'image/png' })
+      const file = new File([blob], `stackbucks-wrapped-${stats.weekKey}.png`, { type: 'image/png' })
       if (
         typeof navigator !== 'undefined' &&
         typeof navigator.canShare === 'function' &&
@@ -330,10 +330,10 @@ export function WrappedModal({ profile, onClose }: Props) {
       ) {
         await navigator.share({
           files: [file],
-          title: 'BuckSave Wrapped',
+          title: 'StackBucks Wrapped',
           text:
             stats.remaining === 0
-              ? `I manifested ${stats.goalLabel} with BuckSave.`
+              ? `I manifested ${stats.goalLabel} with StackBucks.`
               : `Stacked ${formatINR(stats.savedThisWeek)} this week — only ${stats.weeksLeft} wks away from ${stats.goalLabel}.`,
         })
         setShareNote('Ready to post on Stories')
@@ -375,7 +375,7 @@ export function WrappedModal({ profile, onClose }: Props) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="BuckSave Wrapped"
+      aria-label="StackBucks Wrapped"
       className="fixed inset-0 z-50 h-dvh w-full max-w-full flex items-center justify-center overflow-hidden overscroll-none select-none text-white touch-pan-y"
       style={{
         background: theme.bg,
@@ -416,7 +416,7 @@ export function WrappedModal({ profile, onClose }: Props) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4" style={{ color: theme.accent }} strokeWidth={1.75} />
-              <span className="text-sm font-semibold tracking-tight">BuckSave Wrapped</span>
+              <span className="text-sm font-semibold tracking-tight">StackBucks Wrapped</span>
               <span className="font-mono text-[11px] text-white/65">{stats.weekKey}</span>
             </div>
 
@@ -427,7 +427,7 @@ export function WrappedModal({ profile, onClose }: Props) {
                 onClose()
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              aria-label="Close BuckSave Wrapped"
+              aria-label="Close StackBucks Wrapped"
               className="btn-press h-8 w-8 rounded-full bg-black/30 border border-white/20 flex items-center justify-center text-white hover:bg-black/50 cursor-pointer"
             >
               <X className="w-4 h-4" strokeWidth={1.75} />
