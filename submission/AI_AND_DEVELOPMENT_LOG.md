@@ -331,6 +331,10 @@
 ### 07:16 — Rebrand: BuckSave → StackBucks
 - Renamed all user-facing brand strings (`index.html`, `package.json`, `package-lock.json`, `README.md`, `App.tsx`, `Onboarding.tsx`, `DashboardHome.tsx`, `CoachView.tsx`, `WeeklyView.tsx`, `WrappedModal.tsx`, `src/lib/wrapped.ts`, `api/coach.ts`, `vite.config.ts`) to **StackBucks** / **StackBucks Wrapped** (`stackbucks-wrapped-*.png`).
 - Kept existing `localStorage` keys (`bucksave_profiles_v1`, `bucksave_active_id_v1`) unchanged so previously saved local profiles stay intact.
+
+### 17:18 — Final Submission PDF & 88.8s Pitch Video
+- Generated 6-page minimal Submission PDF (`submission/StackBucks_Submission.pdf`, **DEZINE LABS · Ayush Rajesh Poojary**, Hairline-style visuals, portrait cover, live link `https://stackbucks.vercel.app`, key features, and major milestones log).
+- Edited raw `2:37` screen recording into an **88.77s `1920×1080` 30fps pitch video** (`submission/StackBucks_Pitch.mp4`) using **Remotion**: removed stumbles/pauses across 9 tight clips, normalized voice (`-19.6 dB` mean / `-1.6 dB` peak), added synthesized minimal ambient music + soft UI SFX, `#4CC38A` feature pills, clean bottom captions, subtle zooms, and Hairline intro/outro cards.
 - **Secret hygiene:** Originkit CLI API key was passed transiently via environment variable only; never hardcoded or committed. `.originkit/` remains gitignored.
 
 ### 12:59 — Expenses Cleanup & Streak Indicator
